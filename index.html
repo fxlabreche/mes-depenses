@@ -7,6 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Mes dépenses</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%231a3a6b'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3E€%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   :root{--vert:#1a3a6b;--vert2:#e5ecf7;--rouge:#b3261e;--gris:#6b6b6b;--fond:#f5f5f2;--carte:#fff;--trait:#e4e4e0}
@@ -290,6 +292,7 @@ $('next').onclick = () => { moisVu = decale(moisVu,1); charger(); };
 let appLancee = false;
 function afficherApp(){ if (appLancee) return; appLancee = true; $('app').classList.remove('cache'); rendreChips(); charger(); }
 demarrer();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
 </html>
