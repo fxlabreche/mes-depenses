@@ -1,13 +1,15 @@
 {
+  "id": "/mes-depenses/",
   "name": "Mes dépenses",
   "short_name": "Dépenses",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/mes-depenses/",
+  "scope": "/mes-depenses/",
   "display": "standalone",
   "background_color": "#f5f5f2",
   "theme_color": "#1a3a6b",
   "icons": [
-    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
   ]
 }
