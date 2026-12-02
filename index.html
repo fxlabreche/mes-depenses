@@ -11,23 +11,27 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-  :root{--vert:#1a3a6b;--vert2:#e5ecf7;--rouge:#b3261e;--gris:#6b6b6b;--fond:#f5f5f2;--carte:#fff;--trait:#e4e4e0}
+  :root{--vert:#1a3a6b;--vert2:#dbe5f5;--rouge:#b3261e;--gris:#555;--fond:#c9d4e8;--carte:#fff;--trait:#cfcfca}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:#222;font-size:16px}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:#222;font-size:16px;transition:background .25s}
   .wrap{max-width:560px;margin:0 auto;padding:12px 14px 40px}
-  header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px}
+  header{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px;padding:8px 10px;border-radius:14px;background:var(--vert);color:#fff;box-shadow:0 2px 6px #0003}
   header h1{font-size:20px;margin:0;text-transform:capitalize}
-  .nav{width:44px;height:44px;border:none;border-radius:50%;background:var(--carte);font-size:22px;cursor:pointer;box-shadow:0 1px 2px #0001}
-  .carte{background:var(--carte);border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
-  .virement{text-align:center;background:var(--vert);color:#fff}
-  .virement .lbl{font-size:14px;opacity:.9}
-  .virement .val{font-size:34px;font-weight:700;margin-top:2px}
-  h2{font-size:15px;margin:0 0 10px;color:var(--gris);text-transform:uppercase;letter-spacing:.04em}
+  .nav{width:44px;height:44px;border:none;border-radius:50%;background:#fff;color:var(--vert);font-size:22px;cursor:pointer}
+  .carte{background:var(--carte);border:1px solid #0002;border-top:5px solid var(--vert);border-radius:14px;padding:14px;margin-bottom:16px;box-shadow:0 2px 8px #0002}
+  .virement{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--vert);color:#fff;padding:10px 14px}
+  .virement .lbl{font-size:15px}
+  .virement .val{font-size:20px;font-weight:700;white-space:nowrap}
+  h2{font-size:15px;margin:0 0 10px;color:var(--vert);text-transform:uppercase;letter-spacing:.04em}
   .montant{width:100%;font-size:30px;padding:10px 12px;border:2px solid var(--trait);border-radius:12px;text-align:center}
   .montant:focus{outline:none;border-color:var(--vert)}
-  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-  .chip{border:1.5px solid var(--trait);background:#fff;border-radius:20px;padding:8px 13px;font-size:15px;cursor:pointer}
+  .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,auto);justify-content:stretch;gap:6px;margin-top:10px}
+  .chip{border:1.5px solid var(--trait);background:#fff;border-radius:20px;padding:8px 4px;font-size:14px;white-space:nowrap;overflow:hidden;cursor:pointer}
   .chip.on{background:var(--vert);border-color:var(--vert);color:#fff}
+  .libre{width:100%;font-size:16px;padding:9px 12px;margin-top:8px;border:1.5px solid var(--trait);border-radius:20px;text-align:center}
+  .libre:focus{outline:none;border-color:var(--vert)}
+  .libre.on{border:2px solid var(--vert);background:var(--vert2);font-weight:600}
+  .sep{border-top:1px dashed var(--trait);margin-top:12px;padding-top:2px}
   .qui{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
   .qui button{border:none;border-radius:12px;padding:14px 6px;font-size:15px;font-weight:600;cursor:pointer;background:var(--vert2);color:var(--vert)}
   .qui button:active{background:var(--vert);color:#fff}
@@ -37,7 +41,7 @@
   .ligne .cat b{font-weight:600}
   .ligne .sous{font-size:13px;color:var(--gris)}
   .ligne .imp{font-weight:600;white-space:nowrap;text-align:right;min-width:76px}
-  .pos{color:var(--rouge)} .neg{color:var(--vert)}
+  .pos{color:var(--rouge)} .neg{color:#1b6e3a}
   .ligne input{width:92px;font-size:16px;padding:6px 8px;border:1.5px solid var(--trait);border-radius:8px;text-align:right}
   .ligne input.vide{border-color:#e0a800;background:#fff8e1}
   .tag{font-size:12px;border:1px solid var(--trait);border-radius:10px;padding:2px 8px;background:#fafafa;cursor:pointer;white-space:nowrap}
@@ -73,21 +77,17 @@
       <button class="nav" id="next" aria-label="Mois suivant">›</button>
     </header>
 
-    <div class="carte virement">
-      <div class="lbl" id="virLbl">Virement à Caro</div>
-      <div class="val" id="virVal">…</div>
-    </div>
-
     <div class="carte">
       <h2>Nouvelle dépense</h2>
       <input class="montant" id="montant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
       <div class="chips" id="cats"></div>
-      <div class="chips" id="moisChoix"></div>
+      <input class="libre" id="libre" type="text" maxlength="40" placeholder="Autre : à saisir" autocomplete="off">
       <div class="qui">
         <button data-qui="caro">À payer<br>par Caro</button>
         <button data-qui="moi">À payer<br>par moi</button>
         <button data-qui="commune">Commune<br>(50/50)</button>
       </div>
+      <div class="sep"><div class="chips" id="moisChoix"></div></div>
     </div>
 
     <div class="carte">
@@ -100,6 +100,11 @@
       <h2>Charges fixes</h2>
       <div id="listeFixes"></div>
       <div class="total" id="totFixes"></div>
+    </div>
+
+    <div class="carte virement">
+      <div class="lbl" id="virLbl">Virement à Caro</div>
+      <div class="val" id="virVal">…</div>
     </div>
 
     <div class="carte">
@@ -116,7 +121,22 @@ const SB = supabase.createClient(
   'https://gndcivkhhprdghvrfbhm.supabase.co',
   'sb_publishable_yswXsIFzcZs4A5-Y6g9Rug_pi4tNB1T'
 );
-const CATS = ['Courses','Drive','Farandole','CLAE','Autre'];
+const CATS = ['Courses','Drive','Farandole','CLAE'];
+const COURT = {Farandole:'Farand.'};
+// Une couleur par mois, en rotation sur 4 (déc. 2026 = bleu profond) : [principale, claire, fond]
+const THEMES = [
+  ['#1d5c3a','#d9ecdf','#c3ddcc'], // vert
+  ['#5b2a72','#ecdff3','#d9c8e3'], // violet
+  ['#9a4a0c','#f8e6d4','#ecd0b2'], // orange brûlé
+  ['#1a3a6b','#dbe5f5','#c9d4e8']  // bleu profond
+];
+const theme = d => THEMES[(d.getFullYear()*12+d.getMonth())%4];
+const esc = t => String(t).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
+function colorer(){
+  const [a,b,f] = theme(moisVu), r = document.documentElement.style;
+  r.setProperty('--vert',a); r.setProperty('--vert2',b); r.setProperty('--fond',f);
+  document.querySelector('meta[name=theme-color]').content = a;
+}
 const MODELE_FIXES = [ // utilisé seulement si aucun mois précédent n'existe
   {categorie:'Loyer',payeur:'Caro',sens:'depense'},{categorie:'EDF',payeur:'Caro',sens:'depense'},
   {categorie:'Assurance',payeur:'Caro',sens:'depense'},{categorie:'Box',payeur:'Caro',sens:'depense'},
@@ -200,6 +220,7 @@ async function creerFixes(){
 
 // ---------- Affichage ----------
 function rendre(){
+  colorer();
   $('titreMois').textContent = nomMois(moisVu);
   const total = lignes.reduce((s,l)=>s+impact(l),0);
   if (total >= 0) { $('virLbl').textContent = 'Virement à Caro'; $('virVal').textContent = eur(total); }
@@ -213,7 +234,7 @@ function rendre(){
     const d = new Date(l.created_at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
     const i = impact(l);
     const el = document.createElement('div'); el.className='ligne';
-    el.innerHTML = `<div class="cat"><b>${l.categorie}</b> · ${eur(l.montant)}<div class="sous">${d} · ${libelleQui(l)}</div></div>
+    el.innerHTML = `<div class="cat"><b>${esc(l.categorie)}</b> · ${eur(l.montant)}<div class="sous">${d} · ${libelleQui(l)}</div></div>
       <div class="imp ${i>=0?'pos':'neg'}">${i>=0?'+':'−'}${eur(Math.abs(i))}</div>
       <button class="suppr" aria-label="Supprimer">✕</button>`;
     armerSuppr(el.querySelector('.suppr'), l.id);
@@ -226,7 +247,7 @@ function rendre(){
   fixes.forEach(l=>{
     const i = impact(l);
     const el = document.createElement('div'); el.className='ligne';
-    el.innerHTML = `<div class="cat"><b>${l.categorie}</b><div class="sous"><span class="tag">${libelleQui(l)}</span></div></div>
+    el.innerHTML = `<div class="cat"><b>${esc(l.categorie)}</b><div class="sous"><span class="tag">${libelleQui(l)}</span></div></div>
       <input type="text" inputmode="decimal" value="${l.montant==null?'':String(l.montant).replace('.',',')}" placeholder="à saisir" class="${l.montant==null?'vide':''}">
       <div class="imp ${i>=0?'pos':'neg'}">${l.montant==null?'—':(i>=0?'+':'−')+eur(Math.abs(i))}</div>`;
     const inp = el.querySelector('input');
@@ -262,17 +283,23 @@ function armerSuppr(btn, id){
 }
 
 function rendreChips(){
+  const libre = $('libre').value.trim();
+  $('libre').classList.toggle('on', !!libre);
   $('cats').innerHTML='';
   CATS.forEach(c=>{
-    const b=document.createElement('button'); b.className='chip'+(c===catChoisie?' on':''); b.textContent=c;
-    b.onclick=()=>{ catChoisie=c; rendreChips(); }; $('cats').appendChild(b);
+    const b=document.createElement('button'); b.className='chip'+(!libre&&c===catChoisie?' on':''); b.textContent=COURT[c]||c;
+    b.onclick=()=>{ catChoisie=c; $('libre').value=''; rendreChips(); }; $('cats').appendChild(b);
   });
   $('moisChoix').innerHTML='';
-  [[-1,'Mois d\'avant'],[0,'Ce mois-ci'],[1,'Mois suivant']].forEach(([n,t])=>{
-    const b=document.createElement('button'); b.className='chip'+(n===decalSaisie?' on':''); b.textContent=t;
+  [-1,0,1].forEach(n=>{
+    const d=decale(moisVu,n), coul=theme(d)[0];
+    const b=document.createElement('button'); b.className='chip'+(n===decalSaisie?' on':'');
+    b.textContent=d.toLocaleDateString('fr-FR',{month:'short'});
+    b.style.borderColor=coul; b.style.color=n===decalSaisie?'#fff':coul; if(n===decalSaisie) b.style.background=coul;
     b.onclick=()=>{ decalSaisie=n; rendreChips(); }; $('moisChoix').appendChild(b);
   });
 }
+$('libre').oninput = rendreChips;
 
 document.querySelectorAll('.qui button').forEach(b=>{
   b.onclick = async () => {
@@ -280,20 +307,20 @@ document.querySelectorAll('.qui button').forEach(b=>{
     if (!m || m<=0) { toast('Saisis un montant'); $('montant').focus(); return; }
     const q = b.dataset.qui;
     const ligne = {
-      mois: iso(decale(moisVu, decalSaisie)), categorie: catChoisie, montant: m, fixe:false, sens:'depense',
+      mois: iso(decale(moisVu, decalSaisie)), categorie: $('libre').value.trim() || catChoisie, montant: m, fixe:false, sens:'depense',
       payeur: q==='moi' ? 'Caro' : 'Xavier',
       part_x: q==='caro' ? 0 : q==='moi' ? 1 : 0.5
     };
     const { data, error } = await SB.from('depenses').insert(ligne).select().single();
     if (error) { toast('Erreur : '+error.message); return; }
     if (decalSaisie===0) lignes.push(data);
-    $('montant').value=''; decalSaisie=0; rendreChips(); rendre();
+    $('montant').value=''; $('libre').value=''; catChoisie='Courses'; decalSaisie=0; rendreChips(); rendre();
     toast(eur(m)+' ajouté'+(data.mois!==iso(moisVu)?' ('+nomMois(new Date(data.mois+'T00:00'))+')':''));
   };
 });
 
-$('prev').onclick = () => { moisVu = decale(moisVu,-1); charger(); };
-$('next').onclick = () => { moisVu = decale(moisVu,1); charger(); };
+$('prev').onclick = () => { moisVu = decale(moisVu,-1); colorer(); rendreChips(); charger(); };
+$('next').onclick = () => { moisVu = decale(moisVu,1); colorer(); rendreChips(); charger(); };
 
 $('bExport').onclick = async () => {
   const { data, error } = await SB.from('depenses').select('*').order('mois').order('fixe',{ascending:false}).order('ordre').order('created_at');
@@ -318,7 +345,7 @@ $('bExport').onclick = async () => {
 };
 
 let appLancee = false;
-function afficherApp(){ if (appLancee) return; appLancee = true; $('app').classList.remove('cache'); rendreChips(); charger(); }
+function afficherApp(){ if (appLancee) return; appLancee = true; $('app').classList.remove('cache'); colorer(); rendreChips(); charger(); }
 demarrer();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
