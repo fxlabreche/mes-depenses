@@ -88,25 +88,10 @@
   .form .btn{margin:0;padding:8px;font-size:14px}
   h2{text-align:center}
   h2.titre-tot{text-align:left}
-  /* un mois sur deux : fond et écriture inversés (bleu et blanc uniquement) */
+  /* un mois sur deux, seul l'encart du mois est inversé */
   .inverse header{background:#fff;color:#1a3a6b;border:2px solid #1a3a6b}
   .inverse .nav{background:#1a3a6b;color:#fff}
-  .inverse .carte{background:#1a3a6b;color:#fff;border-color:#1a3a6b}
-  .inverse .virement{background:#fff;color:#1a3a6b;border:2px solid #1a3a6b}
-  .inverse .carte h2,.inverse h2 .somme,.inverse .hint,.inverse .total,.inverse .ligne .sous,.inverse .vide-msg,.inverse .ajout,.inverse .suppr{color:#fff}
-  .inverse .montant,.inverse .libre,.inverse .ligne input,.inverse .form input,.inverse .form select{background:#fff;color:#222;border-color:#fff}
-  .inverse .libre.on{background:#dbe5f5;border-color:#fff}
-  .inverse .chip{background:transparent;color:#fff;border-color:#fff9}
-  .inverse .chip.on{background:#fff;border-color:#fff;color:#1a3a6b;font-weight:700}
-  .inverse .qui button,.inverse .carte .btn{background:#fff;color:#1a3a6b}
-  .inverse .qui button:active{background:#dbe5f5}
-  .inverse .bloc,.inverse .ligne,.inverse .total,.inverse .sep{border-color:#fff5}
-  .inverse .bloc h3{background:#fff;color:#1a3a6b}
-  .inverse .bloc h3 .somme{color:#1a3a6b}
-  .inverse .tag{background:transparent;color:#fff;border-color:#fff9}
-  .inverse .pos{color:#ffb4ab} .inverse .neg{color:#a8e6b8}
-  .inverse .suppr.arme{background:var(--rouge)}
-  .inverse .ligne input.vide{background:#fff8e1;border-color:#e0a800}
+  header{border:2px solid #1a3a6b}
   .cache{display:none}
 </style>
 </head>
@@ -186,7 +171,7 @@ const SB = supabase.createClient(
 );
 const CATS = ['Courses','Drive','Farandole','CLAE'];
 const COURT = {Farandole:'Farand.'};
-// Bleu et blanc uniquement : décembre 2026 inversé, novembre et janvier normaux, etc.
+// Encart du mois : décembre 2026 en blanc, novembre et janvier en bleu, etc.
 const inverse = d => (d.getFullYear()*12+d.getMonth())%2===1;
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
 function colorer(){ document.body.classList.toggle('inverse', inverse(moisVu)); }
