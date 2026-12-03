@@ -26,7 +26,7 @@
   .montant{width:100%;font-size:30px;padding:10px 12px;border:2px solid var(--trait);border-radius:12px;text-align:center}
   .montant:focus{outline:none;border-color:var(--vert)}
   .chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,auto);justify-content:stretch;gap:6px;margin-top:10px}
-  .chip{border:1.5px solid var(--trait);background:#fff;border-radius:20px;padding:8px 4px;font-size:14px;white-space:nowrap;overflow:hidden;cursor:pointer}
+  .chip{border:1.5px solid var(--vert);color:var(--vert);background:#fff;border-radius:20px;padding:8px 4px;font-size:14px;white-space:nowrap;overflow:hidden;cursor:pointer}
   .chip.on{background:var(--vert);border-color:var(--vert);color:#fff}
   .libre{width:100%;font-size:16px;padding:9px 12px;margin-top:8px;border:1.5px solid var(--trait);border-radius:20px;text-align:center}
   .libre:focus{outline:none;border-color:var(--vert)}
@@ -86,6 +86,27 @@
   .form{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
   .form input,.form select{width:100%;min-width:0;font-size:14px;padding:7px;border:1.5px solid var(--trait);border-radius:8px;background:#fff}
   .form .btn{margin:0;padding:8px;font-size:14px}
+  h2{text-align:center}
+  h2.titre-tot{text-align:left}
+  /* un mois sur deux : fond et écriture inversés (bleu et blanc uniquement) */
+  .inverse header{background:#fff;color:#1a3a6b;border:2px solid #1a3a6b}
+  .inverse .nav{background:#1a3a6b;color:#fff}
+  .inverse .carte{background:#1a3a6b;color:#fff;border-color:#1a3a6b}
+  .inverse .virement{background:#fff;color:#1a3a6b;border:2px solid #1a3a6b}
+  .inverse .carte h2,.inverse h2 .somme,.inverse .hint,.inverse .total,.inverse .ligne .sous,.inverse .vide-msg,.inverse .ajout,.inverse .suppr{color:#fff}
+  .inverse .montant,.inverse .libre,.inverse .ligne input,.inverse .form input,.inverse .form select{background:#fff;color:#222;border-color:#fff}
+  .inverse .libre.on{background:#dbe5f5;border-color:#fff}
+  .inverse .chip{background:transparent;color:#fff;border-color:#fff9}
+  .inverse .chip.on{background:#fff;border-color:#fff;color:#1a3a6b;font-weight:700}
+  .inverse .qui button,.inverse .carte .btn{background:#fff;color:#1a3a6b}
+  .inverse .qui button:active{background:#dbe5f5}
+  .inverse .bloc,.inverse .ligne,.inverse .total,.inverse .sep{border-color:#fff5}
+  .inverse .bloc h3{background:#fff;color:#1a3a6b}
+  .inverse .bloc h3 .somme{color:#1a3a6b}
+  .inverse .tag{background:transparent;color:#fff;border-color:#fff9}
+  .inverse .pos{color:#ffb4ab} .inverse .neg{color:#a8e6b8}
+  .inverse .suppr.arme{background:var(--rouge)}
+  .inverse .ligne input.vide{background:#fff8e1;border-color:#e0a800}
   .cache{display:none}
 </style>
 </head>
@@ -113,12 +134,12 @@
       <input class="montant" id="montant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
       <div class="chips" id="cats"></div>
       <input class="libre" id="libre" type="text" maxlength="30" placeholder="Autre : à saisir" autocomplete="off">
+      <div class="chips" id="moisChoix"></div>
       <div class="qui">
-        <button data-qui="caro">À payer<br>par Caro</button>
-        <button data-qui="moi">À payer<br>par moi</button>
+        <button data-qui="caro">À payer<br>par C</button>
+        <button data-qui="moi">À payer<br>par FX</button>
         <button data-qui="commune">Commune<br>(50/50)</button>
       </div>
-      <div class="sep"><div class="chips" id="moisChoix"></div></div>
     </div>
 
     <div class="carte">
@@ -145,7 +166,7 @@
     </div>
 
     <div class="carte virement">
-      <div class="lbl" id="virLbl">Virement à Caro</div>
+      <div class="lbl" id="virLbl">Virement à Caroline</div>
       <div class="val" id="virVal">…</div>
     </div>
 
@@ -165,20 +186,10 @@ const SB = supabase.createClient(
 );
 const CATS = ['Courses','Drive','Farandole','CLAE'];
 const COURT = {Farandole:'Farand.'};
-// Une couleur par mois, en rotation sur 4 (déc. 2026 = bleu profond) : [principale, claire, fond]
-const THEMES = [
-  ['#1d5c3a','#d9ecdf','#c3ddcc'], // vert
-  ['#5b2a72','#ecdff3','#d9c8e3'], // violet
-  ['#9a4a0c','#f8e6d4','#ecd0b2'], // orange brûlé
-  ['#1a3a6b','#dbe5f5','#c9d4e8']  // bleu profond
-];
-const theme = d => THEMES[(d.getFullYear()*12+d.getMonth())%4];
+// Bleu et blanc uniquement : décembre 2026 inversé, novembre et janvier normaux, etc.
+const inverse = d => (d.getFullYear()*12+d.getMonth())%2===1;
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#'+c.charCodeAt(0)+';');
-function colorer(){
-  const [a,b,f] = theme(moisVu), r = document.documentElement.style;
-  r.setProperty('--vert',a); r.setProperty('--vert2',b); r.setProperty('--fond',f);
-  document.querySelector('meta[name=theme-color]').content = a;
-}
+function colorer(){ document.body.classList.toggle('inverse', inverse(moisVu)); }
 const MODELE_FIXES = [ // utilisé seulement si aucun mois précédent n'existe
   {categorie:'Loyer',payeur:'Caro',sens:'depense'},{categorie:'EDF',payeur:'Caro',sens:'depense'},
   {categorie:'Assurance',payeur:'Caro',sens:'depense'},{categorie:'Box',payeur:'Caro',sens:'depense'},
@@ -193,7 +204,7 @@ const nomMois = d => d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})
 
 let moisVu = premier(new Date());
 let lignes = [];
-let catChoisie = 'Courses';
+let catChoisie = null;
 let decalSaisie = 0; // 0 = ce mois, 1 = mois prochain, -1 = mois dernier (par rapport au mois affiché)
 
 function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('on'); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove('on'),1800); }
@@ -205,10 +216,10 @@ function impact(l){
   return l.payeur==='Caro' ? m*p : -m*(1-p);
 }
 function libelleQui(l){
-  if (l.fixe) return l.sens==='recette' ? 'perçu par '+(l.payeur==='Xavier'?'moi':'Caro') : 'payé par '+(l.payeur==='Xavier'?'moi':'Caro');
-  if (Number(l.part_x)===0) return 'à payer par Caro';
-  if (Number(l.part_x)===1) return 'à payer par moi';
-  return 'commune, payée par '+(l.payeur==='Xavier'?'moi':'Caro');
+  if (l.fixe) return l.sens==='recette' ? 'perçu par '+(l.payeur==='Xavier'?'FX':'C') : 'payé par '+(l.payeur==='Xavier'?'FX':'C');
+  if (Number(l.part_x)===0) return 'à payer par C';
+  if (Number(l.part_x)===1) return 'à payer par FX';
+  return 'commune, payée par '+(l.payeur==='Xavier'?'FX':'C');
 }
 
 // ---------- Auth ----------
@@ -265,8 +276,8 @@ function rendre(){
   colorer();
   $('titreMois').textContent = nomMois(moisVu);
   const total = lignes.reduce((s,l)=>s+impact(l),0);
-  if (total >= 0) { $('virLbl').textContent = 'Virement à Caro'; $('virVal').textContent = eur(total); }
-  else { $('virLbl').textContent = 'Caro te doit'; $('virVal').textContent = eur(-total); }
+  if (total >= 0) { $('virLbl').textContent = 'Virement à Caroline'; $('virVal').textContent = eur(total); }
+  else { $('virLbl').textContent = 'Caroline te doit'; $('virVal').textContent = eur(-total); }
 
   const petites = lignes.filter(l=>!l.fixe).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   const fixes = lignes.filter(l=>l.fixe).sort((a,b)=>a.ordre-b.ordre);
@@ -297,7 +308,7 @@ function rendre(){
     const i = impact(l);
     const el = document.createElement('div'); el.className='ligne';
     el.innerHTML = `<div class="cat une nom"><b>${esc(l.categorie)}</b></div>
-      <button class="tag">${(l.sens==='recette'?'reçu ':'payé ')+(l.payeur==='Xavier'?'moi':'Caro')}</button>
+      <button class="tag">${(l.sens==='recette'?'reçu par ':'payé par ')+(l.payeur==='Xavier'?'FX':'C')}</button>
       <input type="text" inputmode="decimal" value="${l.montant==null?'':String(l.montant).replace('.',',')}" placeholder="à saisir" class="${l.montant==null?'vide':''}">
       <div class="imp ${i>=0?'pos':'neg'}">${l.montant==null?'—':(i>=0?'+':'−')+eur(Math.abs(i))}</div>`;
     const inp = el.querySelector('input');
@@ -351,8 +362,8 @@ document.querySelectorAll('.ajout').forEach(btn=>{
     const f = document.createElement('form'); f.className='form';
     f.innerHTML = `<input name="nom" maxlength="30" placeholder="Nom" required autocomplete="off">
       <input name="montant" inputmode="decimal" placeholder="Montant" required autocomplete="off">
-      <select name="payeur"><option value="Xavier">${verbe}moi</option><option value="Caro">${verbe}Caro</option></select>
-      <select name="part"><option value="0.5">Partagé 50/50</option><option value="1">100 % pour moi</option><option value="0">100 % pour Caro</option></select>
+      <select name="payeur"><option value="Xavier">${verbe}FX</option><option value="Caro">${verbe}C</option></select>
+      <select name="part"><option value="0.5">Partagé 50/50</option><option value="1">100 % pour FX</option><option value="0">100 % pour C</option></select>
       <button class="btn" style="grid-column:1/-1">Ajouter</button>`;
     f.onsubmit = async ev => {
       ev.preventDefault();
@@ -388,10 +399,9 @@ function rendreChips(){
   });
   $('moisChoix').innerHTML='';
   [-1,0,1].forEach(n=>{
-    const d=decale(moisVu,n), coul=theme(d)[0];
+    const d=decale(moisVu,n);
     const b=document.createElement('button'); b.className='chip'+(n===decalSaisie?' on':'');
     b.textContent=d.toLocaleDateString('fr-FR',{month:'short'});
-    b.style.borderColor=coul; b.style.color=n===decalSaisie?'#fff':coul; if(n===decalSaisie) b.style.background=coul;
     b.onclick=()=>{ decalSaisie=n; rendreChips(); }; $('moisChoix').appendChild(b);
   });
 }
@@ -402,6 +412,7 @@ document.querySelectorAll('.qui button').forEach(b=>{
     const m = parseFloat($('montant').value.replace(',','.').replace(/[^\d.]/g,''));
     if (!m || m<=0) { toast('Saisis un montant'); $('montant').focus(); return; }
     const q = b.dataset.qui;
+    if (!catChoisie && !$('libre').value.trim()) { toast('Choisis une catégorie'); return; }
     const ligne = {
       mois: iso(decale(moisVu, decalSaisie)), categorie: $('libre').value.trim() || catChoisie, montant: m, fixe:false, sens:'depense',
       payeur: q==='moi' ? 'Caro' : 'Xavier',
@@ -410,7 +421,7 @@ document.querySelectorAll('.qui button').forEach(b=>{
     const { data, error } = await SB.from('depenses').insert(ligne).select().single();
     if (error) { toast('Erreur : '+error.message); return; }
     if (decalSaisie===0) lignes.push(data);
-    $('montant').value=''; $('libre').value=''; catChoisie='Courses'; decalSaisie=0; rendreChips(); rendre();
+    $('montant').value=''; $('libre').value=''; catChoisie=null; decalSaisie=0; rendreChips(); rendre();
     toast(eur(m)+' ajouté'+(data.mois!==iso(moisVu)?' ('+nomMois(new Date(data.mois+'T00:00'))+')':''));
   };
 });
@@ -422,13 +433,13 @@ $('bExport').onclick = async () => {
   const { data, error } = await SB.from('depenses').select('*').order('mois').order('fixe',{ascending:false}).order('ordre').order('created_at');
   if (error) { toast('Erreur : '+error.message); return; }
   const q = v => { v = v==null ? '' : String(v); return /[",;\n]/.test(v) ? '"'+v.replace(/"/g,'""')+'"' : v; };
-  const lignes = [['Mois','Saisie','Catégorie','Montant','Payeur','Part Xavier','Sens','Fixe','Xavier doit à Caro']];
+  const lignes = [['Mois','Saisie','Catégorie','Montant','Payeur','Part FX','Sens','Fixe','FX doit à C']];
   const tot = {};
   data.forEach(l => {
     const i = Math.round(impact(l)*100)/100, m = l.mois.slice(0,7);
     tot[m] = (tot[m]||0) + i;
     const d = new Date(l.created_at).toLocaleString('fr-FR',{timeZone:'Europe/Paris',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).replace(',','');
-    lignes.push([m,d,l.categorie,l.montant,l.payeur,l.part_x,l.sens,l.fixe?'oui':'non',i.toFixed(2)]);
+    lignes.push([m,d,l.categorie,l.montant,l.payeur==='Xavier'?'FX':'C',l.part_x,l.sens,l.fixe?'oui':'non',i.toFixed(2)]);
   });
   lignes.push([],['Virement par mois']);
   Object.keys(tot).sort().forEach(m => lignes.push([m,'','','','','','','',tot[m].toFixed(2)]));
