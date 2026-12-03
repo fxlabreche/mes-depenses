@@ -82,7 +82,7 @@
   .suppr{font-size:15px;padding:2px 3px}
   .suppr.arme{font-size:11px;padding:4px 5px}
   .total{font-size:12px}
-  .ajout{border:none;background:none;color:var(--vert);font-size:12px;padding:6px 2px 0;cursor:pointer}
+  .ajout,.ajout-lien{border:none;background:none;color:var(--vert);font-size:12px;padding:6px 2px 0;cursor:pointer}
   .form{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
   .form input,.form select{width:100%;min-width:0;font-size:14px;padding:7px;border:1.5px solid var(--trait);border-radius:8px;background:#fff}
   .form .btn{margin:0;padding:8px;font-size:14px}
@@ -153,6 +153,20 @@
     <div class="carte virement">
       <div class="lbl" id="virLbl">Virement à Caroline</div>
       <div class="val" id="virVal">…</div>
+    </div>
+
+    <div class="carte">
+      <h2 class="titre-tot"><span>Mes dépenses fixes (FX)</span><span class="somme" id="sommePerso"></span></h2>
+      <div class="bloc">
+        <h3>Ma part des charges du foyer</h3>
+        <div id="listePart"></div>
+      </div>
+      <div class="bloc">
+        <h3>Mes charges personnelles</h3>
+        <div id="listePerso"></div>
+        <button class="ajout-perso ajout-lien" id="bAjoutPerso">+ Ajouter une dépense</button>
+      </div>
+      <div class="hint" style="font-size:11px">N'entre pas dans le virement. Touche le nom d'une charge personnelle pour la retirer.</div>
     </div>
 
     <div class="carte">
@@ -256,6 +270,74 @@ async function creerFixes(){
   if (!r.error) lignes = r.data;
 }
 
+// ---------- Mes dépenses fixes personnelles (hors foyer, hors virement) ----------
+let perso = [];
+// Ma part d'une charge fixe du foyer, arrondie au centime supérieur à partir du demi
+const maPart = l => Math.round(Math.round((Number(l.montant)||0)*100) * Number(l.part_x))/100;
+const partsFoyer = t => t.filter(l=>l.fixe && l.sens!=='recette' && Number(l.part_x)>0 && l.categorie!=='C2S').sort((a,b)=>a.ordre-b.ordre);
+const lireMontant = t => t.trim()==='' ? null : parseFloat(t.replace(',','.').replace(/[^\d.-]/g,''));
+
+async function chargerPerso(){
+  const { data, error } = await SB.from('fixes_perso').select('*').order('ordre').order('created_at');
+  if (error) { toast('Erreur : '+error.message); return; }
+  perso = data; rendrePerso();
+}
+
+function rendrePerso(){
+  const parts = partsFoyer(lignes);
+  $('listePart').innerHTML = parts.length ? '' : '<div class="vide-msg">Pas de charges du foyer pour ce mois.</div>';
+  parts.forEach(l=>{
+    const el = document.createElement('div'); el.className='ligne';
+    el.innerHTML = `<div class="cat une"><b>${esc(l.categorie)}</b>${Number(l.part_x)===0.5?' (½)':''}</div>
+      <div class="imp">${l.montant==null?'—':eur(maPart(l))}</div>`;
+    $('listePart').appendChild(el);
+  });
+  $('listePerso').innerHTML = perso.length ? '' : '<div class="vide-msg">Aucune charge personnelle.</div>';
+  perso.forEach(l=>{
+    const el = document.createElement('div'); el.className='ligne';
+    el.innerHTML = `<div class="cat une nom"><b>${esc(l.categorie)}</b></div>
+      <input type="text" inputmode="decimal" value="${l.montant==null?'':String(l.montant).replace('.',',')}" placeholder="à saisir" class="${l.montant==null?'vide':''}">`;
+    const inp = el.querySelector('input');
+    inp.onchange = async () => {
+      const v = lireMontant(inp.value);
+      if (v!==null && isNaN(v)) { toast('Montant invalide'); return; }
+      const { error } = await SB.from('fixes_perso').update({montant:v}).eq('id',l.id);
+      if (error) { toast('Erreur : '+error.message); return; }
+      l.montant = v; rendrePerso(); toast(l.categorie+' mis à jour');
+    };
+    el.querySelector('.nom').onclick = async () => {
+      if (!confirm('Retirer « '+l.categorie+' » de mes dépenses fixes ?')) return;
+      const { error } = await SB.from('fixes_perso').delete().eq('id',l.id);
+      if (error) { toast('Erreur : '+error.message); return; }
+      perso = perso.filter(x=>x.id!==l.id); rendrePerso(); toast('Retirée');
+    };
+    $('listePerso').appendChild(el);
+  });
+  const total = parts.reduce((s,l)=>s+maPart(l),0) + perso.reduce((s,l)=>s+(Number(l.montant)||0),0);
+  $('sommePerso').textContent = eur(total);
+}
+
+$('bAjoutPerso').onclick = () => {
+  const btn = $('bAjoutPerso'), deja = btn.nextElementSibling;
+  if (deja && deja.classList.contains('form')) { deja.remove(); return; }
+  const f = document.createElement('form'); f.className='form';
+  f.innerHTML = `<input name="nom" maxlength="30" placeholder="Nom" required autocomplete="off">
+    <input name="montant" inputmode="decimal" placeholder="Montant" required autocomplete="off">
+    <button class="btn" style="grid-column:1/-1">Ajouter</button>`;
+  f.onsubmit = async ev => {
+    ev.preventDefault();
+    const nom = f.elements.nom.value.trim(), m = lireMontant(f.elements.montant.value);
+    if (!nom || m===null || !(m>=0)) { toast('Nom et montant requis'); return; }
+    if (perso.some(l=>l.categorie.toLowerCase()===nom.toLowerCase())) { toast('Ce nom existe déjà'); return; }
+    const bouton = f.querySelector('.btn'); bouton.disabled = true;
+    const ordre = Math.max(0, ...perso.map(l=>l.ordre))+1;
+    const { data, error } = await SB.from('fixes_perso').insert({categorie:nom, montant:m, ordre}).select().single();
+    if (error) { toast('Erreur : '+error.message); bouton.disabled = false; return; }
+    perso.push(data); f.remove(); rendrePerso(); toast(nom+' ajouté');
+  };
+  btn.after(f);
+};
+
 // ---------- Affichage ----------
 function rendre(){
   colorer();
@@ -315,6 +397,7 @@ function rendre(){
   });
   const tf = fixes.reduce((s,l)=>s+impact(l),0);
   $('totFixes').innerHTML = `<span>Part des fixes dans le virement</span><span>${tf>=0?'+':'−'}${eur(Math.abs(tf))}</span>`;
+  rendrePerso();
 }
 
 // Retire une ligne fixe du mois affiché et des mois suivants (les mois passés restent intacts)
@@ -428,6 +511,10 @@ $('bExport').onclick = async () => {
   });
   lignes.push([],['Virement par mois']);
   Object.keys(tot).sort().forEach(m => lignes.push([m,'','','','','','','',tot[m].toFixed(2)]));
+  const rp = await SB.from('fixes_perso').select('*').order('ordre');
+  if (rp.error) { toast('Erreur : '+rp.error.message); return; }
+  lignes.push([],['Mes charges personnelles fixes']);
+  rp.data.forEach(l => lignes.push(['','',l.categorie,l.montant]));
   const csv = '\ufeff' + lignes.map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -437,7 +524,7 @@ $('bExport').onclick = async () => {
 };
 
 let appLancee = false;
-function afficherApp(){ if (appLancee) return; appLancee = true; $('app').classList.remove('cache'); colorer(); rendreChips(); charger(); }
+function afficherApp(){ if (appLancee) return; appLancee = true; $('app').classList.remove('cache'); colorer(); rendreChips(); charger(); chargerPerso(); }
 demarrer();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
