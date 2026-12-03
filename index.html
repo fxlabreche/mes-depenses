@@ -55,6 +55,12 @@
   .btn{width:100%;border:none;border-radius:12px;padding:13px;font-size:16px;font-weight:600;background:var(--vert);color:#fff;cursor:pointer;margin-top:8px}
   .btn.sec{background:var(--vert2);color:var(--vert)}
   .hint{font-size:13px;color:var(--gris);margin-top:8px}
+  .titre-tot{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+  .somme{white-space:nowrap;color:#222;text-transform:none;letter-spacing:0;font-size:18px;font-weight:700}
+  .net-hint{margin:-6px 0 0}
+  .bloc{border:1.5px solid var(--trait);border-radius:12px;padding:10px;margin-top:10px}
+  .bloc h3{margin:0;padding:6px 8px;border-radius:8px;background:var(--vert2);color:var(--vert);font-size:14px;text-transform:uppercase}
+  .bloc .somme{font-size:16px;color:var(--vert)}
   .cache{display:none}
 </style>
 </head>
@@ -97,8 +103,16 @@
     </div>
 
     <div class="carte">
-      <h2>Charges fixes</h2>
-      <div id="listeFixes"></div>
+      <h2 class="titre-tot"><span>Charges et revenus fixes</span><span class="somme" id="netFoyer"></span></h2>
+      <div class="hint net-hint">Reste à payer par le foyer (charges − revenus)</div>
+      <div class="bloc">
+        <h3 class="titre-tot"><span>Charges fixes</span><span class="somme" id="sommeCharges"></span></h3>
+        <div id="listeFixes"></div>
+      </div>
+      <div class="bloc">
+        <h3 class="titre-tot"><span>Revenus fixes</span><span class="somme" id="sommeRevenus"></span></h3>
+        <div id="listeRevenus"></div>
+      </div>
       <div class="total" id="totFixes"></div>
     </div>
 
@@ -243,7 +257,14 @@ function rendre(){
   const tp = petites.reduce((s,l)=>s+impact(l),0);
   $('totPetites').innerHTML = `<span>${petites.length} dépense(s)</span><span>${tp>=0?'+':'−'}${eur(Math.abs(tp))}</span>`;
 
-  $('listeFixes').innerHTML = fixes.length ? '' : '<div class="vide-msg">Pas de charges fixes pour ce mois.</div>';
+  const charges = fixes.filter(l=>l.sens!=='recette'), revenus = fixes.filter(l=>l.sens==='recette');
+  const somme = t => t.reduce((s,l)=>s+(Number(l.montant)||0),0);
+  const sc = somme(charges), sr = somme(revenus), net = sc-sr;
+  $('sommeCharges').textContent = eur(sc);
+  $('sommeRevenus').textContent = eur(sr);
+  $('netFoyer').textContent = (net<-0.005?'−':'')+eur(Math.abs(net));
+  $('listeFixes').innerHTML = charges.length ? '' : '<div class="vide-msg">Pas de charges fixes pour ce mois.</div>';
+  $('listeRevenus').innerHTML = revenus.length ? '' : '<div class="vide-msg">Pas de revenus fixes pour ce mois.</div>';
   fixes.forEach(l=>{
     const i = impact(l);
     const el = document.createElement('div'); el.className='ligne';
@@ -260,13 +281,14 @@ function rendre(){
     };
     el.querySelector('.tag').onclick = async () => {
       const np = l.payeur==='Caro' ? 'Xavier' : 'Caro';
+      if (!confirm(l.categorie+' : passer à « '+libelleQui({...l,payeur:np})+' » ?')) return;
       const { error } = await SB.from('depenses').update({payeur:np}).eq('id',l.id);
       if (!error) { l.payeur = np; rendre(); }
     };
-    $('listeFixes').appendChild(el);
+    $(l.sens==='recette'?'listeRevenus':'listeFixes').appendChild(el);
   });
   const tf = fixes.reduce((s,l)=>s+impact(l),0);
-  $('totFixes').innerHTML = `<span>Touche « payé par » pour changer</span><span>${tf>=0?'+':'−'}${eur(Math.abs(tf))}</span>`;
+  $('totFixes').innerHTML = `<span>Effet sur le virement</span><span>${tf>=0?'+':'−'}${eur(Math.abs(tf))}</span>`;
 }
 
 function armerSuppr(btn, id){
