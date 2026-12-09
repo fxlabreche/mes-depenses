@@ -140,6 +140,26 @@
   .saisie .duo2 input:focus{outline:none;border-color:var(--vert)}
   .saisie .duo2 .libre.on{border:2px solid var(--vert);background:var(--vert2);font-weight:600}
   .solde .val{font-size:14px}
+  /* graphiques */
+  .onglets{grid-template-columns:1fr 1fr 1fr}
+  .onglets button{font-size:14px;padding:15px 4px}
+  .gl{padding:7px 0;border-top:1px solid var(--trait);cursor:pointer}
+  .gl:first-child{border-top:none}
+  .gl-haut{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+  .gl-nom{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gl-mt{font-weight:600;white-space:nowrap}
+  .gl-barre{display:block;height:10px;margin-top:4px;min-width:2px;background:var(--vert);border-radius:0 4px 4px 0}
+  .gl-sous{font-size:11px;color:var(--gris);margin-top:3px}
+  .gleg{display:flex;gap:14px;font-size:12px;color:var(--gris);margin:2px 0 6px}
+  .gleg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+  .gsvg{display:block;width:100%;height:auto}
+  .gsvg text{font-family:inherit;font-size:9px;fill:#555}
+  .gt{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+  .gt th{font-size:11px;font-weight:600;color:var(--gris);text-align:right;padding:4px 0 4px 6px;border-bottom:1px solid var(--trait)}
+  .gt td{text-align:right;padding:5px 0 5px 6px;border-top:1px solid var(--trait);white-space:nowrap}
+  .gt th:first-child,.gt td:first-child{text-align:left;padding-left:0;text-transform:capitalize}
+  .gt tr.tot td{font-weight:700;border-top:2px solid var(--vert)}
+  .retour{border:none;background:var(--vert2);color:var(--vert);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:8px}
   .cache{display:none}
 </style>
 </head>
@@ -217,6 +237,16 @@
 
     </div>
 
+    <div id="vueGraph" class="cache">
+    <div class="carte saisie">
+      <div class="sens" id="gMode" style="margin-bottom:0">
+        <button data-mode="mois">Ce mois</button>
+        <button data-mode="annee">12 mois</button>
+      </div>
+    </div>
+    <div id="gCorps"></div>
+    </div>
+
     <div id="vueFoyer" class="cache">
     <div class="carte saisie">
       <h2>Nouvelle dépense</h2>
@@ -270,6 +300,7 @@
 </div>
 <nav class="onglets cache" id="onglets">
   <button data-vue="Comptes" class="on">Mes comptes</button>
+  <button data-vue="Graph">Graphiques</button>
   <button data-vue="Foyer">Foyer</button>
 </nav>
 <div id="toast"></div>
@@ -367,7 +398,9 @@ async function creerFixes(){
 }
 
 // ---------- Mes dépenses fixes personnelles (hors foyer, hors virement) ----------
-let perso = [];
+let perso = [];      // charges personnelles valables pour le mois affiché
+let persoTous = [];  // toutes les périodes : debut / fin = premier et dernier mois d'application (null = sans limite)
+const persoPour = m => persoTous.filter(l => (!l.debut || l.debut <= m) && (!l.fin || l.fin >= m));
 // Ma part d'une charge fixe du foyer, arrondie au centime supérieur à partir du demi
 const maPart = l => Math.round(Math.round((Number(l.montant)||0)*100) * Number(l.part_x))/100;
 const partsFoyer = t => t.filter(l=>l.fixe && l.sens!=='recette' && Number(l.part_x)>0 && l.categorie!=='C2S').sort((a,b)=>a.ordre-b.ordre);
@@ -377,10 +410,11 @@ const lireMontant = t => t.trim()==='' ? null : parseFloat(t.replace(',','.').re
 async function chargerPerso(){
   const { data, error } = await SB.from('fixes_perso').select('*').order('ordre').order('created_at');
   if (error) { toast('Erreur : '+error.message); return; }
-  perso = data; rendrePerso();
+  persoTous = data; rendrePerso();
 }
 
 function rendrePerso(){
+  perso = persoPour(iso(moisVu));
   const parts = partsFoyer(lignes);
   $('listePart').innerHTML = parts.length ? '' : '<div class="vide-msg">Pas de charges du foyer pour ce mois.</div>';
   parts.forEach(l=>{
@@ -398,15 +432,38 @@ function rendrePerso(){
     inp.onchange = async () => {
       const v = lireMontant(inp.value);
       if (v!==null && isNaN(v)) { toast('Montant invalide'); return; }
-      const { error } = await SB.from('fixes_perso').update({montant:v}).eq('id',l.id);
-      if (error) { toast('Erreur : '+error.message); return; }
-      l.montant = v; rendrePerso(); toast(l.categorie+' mis à jour');
+      const mo = iso(moisVu), avant = iso(decale(moisVu,-1));
+      if (inp.disabled || (l.fin && l.fin < mo)) return; // déjà en cours, ou ligne qui ne vaut plus pour ce mois
+      inp.disabled = true;
+      if ((l.debut||AUTO_DEPUIS) >= mo) { // la période commence ce mois-ci : simple correction
+        const { error } = await SB.from('fixes_perso').update({montant:v}).eq('id',l.id);
+        if (error) { inp.disabled = false; toast('Erreur : '+error.message); return; }
+        l.montant = v;
+      } else { // nouveau montant à partir du mois affiché ; les mois passés gardent l'ancien
+        const r = await SB.from('fixes_perso').insert({categorie:l.categorie, montant:v, ordre:l.ordre, debut:mo, fin:l.fin||null}).select().single();
+        if (r.error) { inp.disabled = false; toast('Erreur : '+r.error.message); return; }
+        const u = await SB.from('fixes_perso').update({fin:avant}).eq('id',l.id);
+        if (u.error) { await SB.from('fixes_perso').delete().eq('id',r.data.id); inp.disabled = false; toast('Erreur : '+u.error.message); return; }
+        l.fin = avant; persoTous.push(r.data);
+      }
+      rendrePerso(); toast(l.categorie+' mis à jour à partir de '+nomMois(moisVu));
     };
     el.querySelector('.nom').onclick = async () => {
-      if (!confirm('Retirer « '+l.categorie+' » de mes dépenses fixes ?')) return;
-      const { error } = await SB.from('fixes_perso').delete().eq('id',l.id);
-      if (error) { toast('Erreur : '+error.message); return; }
-      perso = perso.filter(x=>x.id!==l.id); rendrePerso(); toast('Retirée');
+      if (!confirm('Retirer « '+l.categorie+' » à partir de '+nomMois(moisVu)+' ?\nLes mois précédents ne changent pas.')) return;
+      const mo = iso(moisVu), avant = iso(decale(moisVu,-1));
+      const f = await SB.from('fixes_perso').delete().eq('categorie',l.categorie).gt('debut',mo); // périodes futures de la même charge
+      if (f.error) { toast('Erreur : '+f.error.message); return; }
+      persoTous = persoTous.filter(x=>!(x.categorie===l.categorie && x.debut && x.debut > mo));
+      if ((l.debut||AUTO_DEPUIS) >= mo) {
+        const { error } = await SB.from('fixes_perso').delete().eq('id',l.id);
+        if (error) { toast('Erreur : '+error.message); return; }
+        persoTous = persoTous.filter(x=>x.id!==l.id);
+      } else {
+        const { error } = await SB.from('fixes_perso').update({fin:avant}).eq('id',l.id);
+        if (error) { toast('Erreur : '+error.message); return; }
+        l.fin = avant;
+      }
+      rendrePerso(); toast('Retirée');
     };
     $('listePerso').appendChild(el);
   });
@@ -435,12 +492,13 @@ $('bAjoutPerso').onclick = () => {
     ev.preventDefault();
     const nom = f.elements.nom.value.trim(), m = lireMontant(f.elements.montant.value);
     if (!nom || m===null || !(m>=0)) { toast('Nom et montant requis'); return; }
-    if (perso.some(l=>l.categorie.toLowerCase()===nom.toLowerCase())) { toast('Ce nom existe déjà'); return; }
+    const mo = iso(moisVu);
+    if (persoTous.some(l=>l.categorie.toLowerCase()===nom.toLowerCase() && (!l.fin || l.fin >= mo))) { toast('Ce nom existe déjà'); return; }
     const bouton = f.querySelector('.btn'); bouton.disabled = true;
-    const ordre = Math.max(0, ...perso.map(l=>l.ordre))+1;
-    const { data, error } = await SB.from('fixes_perso').insert({categorie:nom, montant:m, ordre}).select().single();
+    const ordre = Math.max(0, ...persoTous.map(l=>l.ordre))+1;
+    const { data, error } = await SB.from('fixes_perso').insert({categorie:nom, montant:m, ordre, debut:mo}).select().single();
     if (error) { toast('Erreur : '+error.message); bouton.disabled = false; return; }
-    perso.push(data); f.remove(); rendrePerso(); toast(nom+' ajouté');
+    persoTous.push(data); f.remove(); rendrePerso(); toast(nom+' ajouté à partir de '+nomMois(moisVu));
   };
   btn.after(f);
 };
@@ -480,15 +538,25 @@ function partsPetites(){
   }));
 }
 
+// Dépenses et revenus d'un mois, en centimes par catégorie : mes saisies (cs) + ma part du foyer (fs) à partir de AUTO_DEPUIS
+function parCategorie(m, cs, fs){
+  const dep = {}, rev = {};
+  const add = (o,k,c) => { if (c) o[k] = (o[k]||0) + c; };
+  cs.forEach(l => add(l.sens==='revenu' ? rev : dep, l.categorie, cents(l.montant)));
+  if (m >= AUTO_DEPUIS) {
+    partsFoyer(fs).forEach(l => add(dep, 'Dépenses fixes', cents(maPart(l))));
+    persoPour(m).forEach(l => add(dep, 'Dépenses fixes', cents(l.montant)));
+    revenusFoyer(fs).forEach(l => add(rev, VERS_PERSO[l.categorie]||l.categorie, cents(maPart(l))));
+    fs.filter(l=>!l.fixe && maPart(l)>0).forEach(l => add(l.sens==='recette' ? rev : dep, VERS_PERSO[l.categorie]||l.categorie, cents(maPart(l))));
+  }
+  return {dep, rev};
+}
+const totalDe = o => Object.values(o).reduce((t,v)=>t+v,0);
+
 function rendreComptes(){
   const auto = partsPetites();
-  let dep = 0, rev = 0;
-  comptes.concat(auto).forEach(l=>{ if (l.sens==='revenu') rev += cents(l.montant); else dep += cents(l.montant); });
-  if (autoActif()) {
-    partsFoyer(lignes).forEach(l=>{ dep += cents(maPart(l)); });
-    perso.forEach(l=>{ dep += cents(l.montant); });
-    revenusFoyer(lignes).forEach(l=>{ rev += cents(maPart(l)); });
-  }
+  const pc = parCategorie(iso(moisVu), comptes, lignes);
+  const dep = totalDe(pc.dep), rev = totalDe(pc.rev);
   const solde = rev - dep;
   $('soldeVal').textContent = (solde<0?'−':'+')+eur(Math.abs(solde)/100);
   $('soldeVal').className = 'val '+(solde<0?'perte':'gain');
@@ -629,15 +697,147 @@ $('cOk').onclick = async () => {
   } finally { btn.disabled = false; }
 };
 
+let vueActive = 'Comptes';
 document.querySelectorAll('#onglets button').forEach(b=>{
   b.onclick = () => {
-    const v = b.dataset.vue;
-    $('vueComptes').classList.toggle('cache', v!=='Comptes');
-    $('vueFoyer').classList.toggle('cache', v!=='Foyer');
+    vueActive = b.dataset.vue;
+    ['Comptes','Graph','Foyer'].forEach(n=>$('vue'+n).classList.toggle('cache', n!==vueActive));
     document.querySelectorAll('#onglets button').forEach(x=>x.classList.toggle('on', x===b));
     window.scrollTo(0,0);
+    if (vueActive==='Graph') { gCat = null; chargerGraph(); }
   };
 });
+
+// ---------- Graphiques : les 12 mois qui se terminent au mois affiché ----------
+const COUL_REV = '#1b6e3a', COUL_DEP = '#b3261e';
+let gMode = 'mois', gCat = null, gData = null;
+const dateDe = m => new Date(m+'T00:00');
+const moisCourt = m => dateDe(m).toLocaleDateString('fr-FR',{month:'short'});
+const moisAn = m => dateDe(m).toLocaleDateString('fr-FR',{month:'short',year:'2-digit'});
+const eurc = c => eur(c/100);
+const signe = c => (c<0?'−':'+')+eurc(Math.abs(c));
+
+async function chargerGraph(){
+  const fin = iso(moisVu), debut = iso(decale(moisVu,-11)), apres = iso(decale(moisVu,1));
+  gData = null; rendreGraph();
+  const cs = [];
+  for (let de = 0; ; de += 1000) {
+    const r = await SB.from('comptes_perso').select('jour,sens,categorie,montant').gte('jour',debut).lt('jour',apres).order('jour').order('id').range(de, de+999);
+    if (r.error) { toast('Erreur : '+r.error.message); return; }
+    cs.push(...r.data);
+    if (r.data.length < 1000) break;
+  }
+  const rf = await SB.from('depenses').select('*').gte('mois', debut < AUTO_DEPUIS ? AUTO_DEPUIS : debut).lt('mois', apres);
+  if (rf.error) { toast('Erreur : '+rf.error.message); return; }
+  if (fin !== iso(moisVu)) return; // le mois affiché a changé pendant la lecture
+  const mois = []; for (let i = 11; i >= 0; i--) mois.push(iso(decale(moisVu,-i)));
+  gData = { mois, agg: mois.map(m => parCategorie(m, cs.filter(c=>c.jour.slice(0,7)===m.slice(0,7)), rf.data.filter(f=>f.mois===m))) };
+  rendreGraph();
+}
+
+document.querySelectorAll('#gMode button').forEach(b=>{
+  b.onclick = () => { gMode = b.dataset.mode; gCat = null; rendreGraph(); };
+});
+
+function rendreGraph(){
+  document.querySelectorAll('#gMode button').forEach(b=>b.classList.toggle('on', !gCat && b.dataset.mode===gMode));
+  const box = $('gCorps');
+  if (!gData) { box.innerHTML = '<div class="carte"><div class="vide-msg">Chargement…</div></div>'; return; }
+  if (gCat) rendreGraphCategorie(box);
+  else if (gMode==='mois') rendreGraphMois(box);
+  else rendreGraphAnnee(box);
+}
+
+// Ce mois : une barre par catégorie, avec l'écart par rapport au mois précédent
+function rendreGraphMois(box){
+  const cur = gData.agg[11], prec = gData.agg[10], mp = moisCourt(gData.mois[10]);
+  box.innerHTML = '';
+  [['dep','Dépenses'],['rev','Revenus']].forEach(([k,titre])=>{
+    const cats = Object.keys(cur[k]).sort((a,b)=>cur[k][b]-cur[k][a]);
+    const max = Math.max(1, ...cats.map(c=>cur[k][c]));
+    const carte = document.createElement('div'); carte.className='carte';
+    carte.innerHTML = `<h2 class="titre-tot"><span>${titre} par catégorie</span><span class="somme">${eurc(totalDe(cur[k]))}</span></h2>`;
+    const liste = document.createElement('div');
+    if (!cats.length) liste.innerHTML = `<div class="vide-msg">${k==='dep'?'Aucune dépense':'Aucun revenu'} ce mois-ci.</div>`;
+    cats.forEach(c=>{
+      const v = cur[k][c], av = prec[k][c]||0, d = v-av;
+      const el = document.createElement('div'); el.className='gl';
+      el.innerHTML = `<div class="gl-haut"><span class="gl-nom">${esc(c)}</span><span class="gl-mt">${eurc(v)}</span></div>
+        <span class="gl-barre" style="width:${Math.max(1,Math.round(v/max*100))}%"></span>
+        <div class="gl-sous">${av ? (d===0 ? 'comme en '+mp : signe(d)+' par rapport à '+mp) : 'rien en '+mp}</div>`;
+      el.onclick = () => { gCat = {k, c}; rendreGraph(); window.scrollTo(0,0); };
+      liste.appendChild(el);
+    });
+    carte.appendChild(liste);
+    if (cats.length) carte.insertAdjacentHTML('beforeend','<div class="hint" style="font-size:11px">Touche une catégorie pour voir son évolution sur 12 mois.</div>');
+    box.appendChild(carte);
+  });
+}
+
+// Échelle arrondie pour l'axe (en centimes)
+function plafond(max){
+  const e = max/100; if (e <= 0) return 100;
+  const p = Math.pow(10, Math.floor(Math.log10(e)));
+  for (const f of [1,1.2,1.5,2,2.5,3,4,5,6,8,10]) if (e <= f*p) return f*p*100;
+  return 10*p*100;
+}
+// Barre verticale : bout arrondi en haut, base carrée
+function barre(x, y0, w, h, coul, titre){
+  if (h <= 0) return '';
+  const r = Math.min(3, h, w/2), y = y0-h;
+  return `<path d="M${x},${y0}V${y+r}Q${x},${y} ${x+r},${y}H${x+w-r}Q${x+w},${y} ${x+w},${y+r}V${y0}Z" fill="${coul}"><title>${esc(titre)}</title></path>`;
+}
+// Graphique en colonnes sur 12 mois ; series = [{nom, coul, vals[12]}]
+function colonnes(series){
+  const W = 320, H = 150, g = 36, bas = 128, haut = 10, n = 12, pas = (W-g)/n;
+  const top = plafond(Math.max(1, ...series.flatMap(s=>s.vals)));
+  const lb = series.length > 1 ? 8 : 14, total = series.length*lb + (series.length-1)*2;
+  let svg = `<svg class="gsvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphique sur 12 mois, détail dans le tableau">`;
+  [0,0.5,1].forEach(f=>{
+    const y = bas-(bas-haut)*f;
+    svg += `<line x1="${g}" x2="${W}" y1="${y}" y2="${y}" stroke="#dcdcd6" stroke-width="1"/><text x="${g-4}" y="${y+3}" text-anchor="end">${Math.round(top*f/100).toLocaleString('fr-FR')}</text>`;
+  });
+  gData.mois.forEach((m,i)=>{
+    const x0 = g + i*pas + (pas-total)/2;
+    series.forEach((s,j)=>{ svg += barre(x0 + j*(lb+2), bas, lb, (bas-haut)*s.vals[i]/top, s.coul, moisAn(m)+' · '+s.nom+' : '+eurc(s.vals[i])); });
+    svg += `<text x="${g + i*pas + pas/2}" y="${bas+12}" text-anchor="middle">${dateDe(m).toLocaleDateString('fr-FR',{month:'narrow'}).toUpperCase()}</text>`;
+    if (m.slice(5,7)==='01' || i===0) svg += `<text x="${g + i*pas + pas/2}" y="${bas+21}" text-anchor="middle">${m.slice(0,4)}</text>`;
+  });
+  return svg + '</svg>';
+}
+
+// 12 mois : revenus et dépenses côte à côte, solde de chaque mois dans le tableau
+function rendreGraphAnnee(box){
+  const rev = gData.agg.map(a=>totalDe(a.rev)), dep = gData.agg.map(a=>totalDe(a.dep));
+  let lignesT = '';
+  gData.mois.forEach((m,i)=>{
+    const s = rev[i]-dep[i];
+    lignesT += `<tr><td>${moisAn(m)}</td><td class="gain">${eurc(rev[i])}</td><td class="perte">${eurc(dep[i])}</td><td class="${s<0?'perte':'gain'}">${signe(s)}</td></tr>`;
+  });
+  const tr = totalDe(rev), td = totalDe(dep), ts = tr-td;
+  box.innerHTML = `<div class="carte">
+    <h2 class="titre-tot"><span>Revenus et dépenses sur 12 mois</span></h2>
+    <div class="gleg"><span><i style="background:${COUL_REV}"></i>Revenus</span><span><i style="background:${COUL_DEP}"></i>Dépenses</span></div>
+    ${colonnes([{nom:'Revenus',coul:COUL_REV,vals:rev},{nom:'Dépenses',coul:COUL_DEP,vals:dep}])}
+    <table class="gt"><thead><tr><th>Mois</th><th>Revenus</th><th>Dépenses</th><th>Solde</th></tr></thead>
+    <tbody>${lignesT}<tr class="tot"><td>Total</td><td class="gain">${eurc(tr)}</td><td class="perte">${eurc(td)}</td><td class="${ts<0?'perte':'gain'}">${signe(ts)}</td></tr></tbody></table>
+  </div>`;
+}
+
+// Une catégorie : son évolution mois par mois
+function rendreGraphCategorie(box){
+  const {k, c} = gCat, vals = gData.agg.map(a=>a[k][c]||0), tot = totalDe(vals);
+  let lignesT = '';
+  gData.mois.forEach((m,i)=>{ lignesT += `<tr><td>${moisAn(m)}</td><td>${vals[i] ? eurc(vals[i]) : '—'}</td></tr>`; });
+  box.innerHTML = `<div class="carte">
+    <button class="retour" id="gRetour">‹ Retour</button>
+    <h2 class="titre-tot"><span>${esc(c)} · ${k==='dep'?'dépenses':'revenus'} sur 12 mois</span><span class="somme">${eurc(tot)}</span></h2>
+    ${colonnes([{nom:c,coul:'#1a3a6b',vals}])}
+    <table class="gt"><thead><tr><th>Mois</th><th>Montant</th></tr></thead>
+    <tbody>${lignesT}<tr class="tot"><td>Total</td><td>${eurc(tot)}</td></tr><tr><td>Moyenne par mois</td><td>${eurc(Math.round(tot/12))}</td></tr></tbody></table>
+  </div>`;
+  $('gRetour').onclick = () => { gCat = null; rendreGraph(); };
+}
 
 // ---------- Affichage ----------
 function rendre(){
@@ -795,8 +995,8 @@ document.querySelectorAll('.qui button').forEach(b=>{
   };
 });
 
-$('prev').onclick = () => { moisVu = decale(moisVu,-1); comptes = []; colorer(); rendreChips(); charger(); chargerComptes(); };
-$('next').onclick = () => { moisVu = decale(moisVu,1); comptes = []; colorer(); rendreChips(); charger(); chargerComptes(); };
+$('prev').onclick = () => { moisVu = decale(moisVu,-1); comptes = []; colorer(); rendreChips(); charger(); chargerComptes(); if (vueActive==='Graph') chargerGraph(); };
+$('next').onclick = () => { moisVu = decale(moisVu,1); comptes = []; colorer(); rendreChips(); charger(); chargerComptes(); if (vueActive==='Graph') chargerGraph(); };
 
 $('bExport').onclick = async () => {
   const { data, error } = await SB.from('depenses').select('*').order('mois').order('fixe',{ascending:false}).order('ordre').order('created_at');
@@ -814,8 +1014,8 @@ $('bExport').onclick = async () => {
   Object.keys(tot).sort().forEach(m => lignes.push([m,'','','','','','','',tot[m].toFixed(2)]));
   const rp = await SB.from('fixes_perso').select('*').order('ordre');
   if (rp.error) { toast('Erreur : '+rp.error.message); return; }
-  lignes.push([],['Mes charges personnelles fixes']);
-  rp.data.forEach(l => lignes.push(['','',l.categorie,l.montant]));
+  lignes.push([],['Mes charges personnelles fixes','','Nom','Montant','Depuis','Jusqu\'à']);
+  rp.data.forEach(l => lignes.push(['','',l.categorie,l.montant,l.debut?l.debut.slice(0,7):'',l.fin?l.fin.slice(0,7):'']));
   lignes.push([],['Mes comptes (saisies personnelles)'],['Date','Sens','Catégorie','Montant','Note']);
   for (let de = 0; ; de += 1000) {
     const rc = await SB.from('comptes_perso').select('*').order('jour').order('created_at').range(de, de+999);
