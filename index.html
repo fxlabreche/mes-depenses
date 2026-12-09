@@ -133,6 +133,13 @@
   .saisie .part-lbl{font-size:11px;margin-top:8px}
   .saisie #cPart{margin-top:4px}
   .saisie .btn{font-size:13px;padding:8px;margin-top:8px;border-radius:10px}
+  .saisie .duo.haut{margin-top:0}
+  .saisie .duo .montant{font-size:15px;font-weight:700;border-width:2px}
+  .duo2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px}
+  .saisie .duo2 input{min-width:0;width:100%;margin-top:0;font-size:13px;padding:6px 10px;border:1.5px solid var(--trait);border-radius:20px;background:#fff;font-family:inherit;text-align:center}
+  .saisie .duo2 input:focus{outline:none;border-color:var(--vert)}
+  .saisie .duo2 .libre.on{border:2px solid var(--vert);background:var(--vert2);font-weight:600}
+  .solde .val{font-size:14px}
   .cache{display:none}
 </style>
 </head>
@@ -167,12 +174,14 @@
         <button data-sens="depense">Dépense</button>
         <button data-sens="revenu">Revenu</button>
       </div>
-      <input class="montant" id="cMontant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
-      <div class="chips2" id="cCats"></div>
-      <input class="libre" id="cLibre" type="text" maxlength="30" placeholder="Autre catégorie : à saisir" autocomplete="off">
-      <div class="duo">
-        <input id="cNote" type="text" maxlength="60" placeholder="Note ou client" autocomplete="off">
+      <div class="duo haut">
+        <input class="montant" id="cMontant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
         <input id="cDate" type="date" aria-label="Date">
+      </div>
+      <div class="chips2" id="cCats"></div>
+      <div class="duo2">
+        <input id="cNote" type="text" maxlength="60" placeholder="Note ou client" autocomplete="off">
+        <input class="libre" id="cLibre" type="text" maxlength="30" placeholder="Autre : à saisir" autocomplete="off">
       </div>
       <div id="cPartBloc">
         <div class="hint part-lbl">Part de Caroline sur ce montant</div>
@@ -183,6 +192,11 @@
       <button class="btn sec cache" id="cAnnuler">Annuler la modification</button>
     </div>
 
+    <div class="carte">
+      <h2 class="titre-tot"><span>Saisies du mois</span><span class="somme" id="nbSaisies"></span></h2>
+      <div id="listeComptes"></div>
+      <div class="hint" style="font-size:11px">Touche une saisie pour la modifier.</div>
+    </div>
     <div class="carte" id="carteFixesPerso">
       <h2 class="titre-tot"><span>Mes dépenses fixes (FX)</span><span class="somme" id="sommePerso"></span></h2>
       <div class="bloc">
@@ -201,11 +215,6 @@
       <div class="hint" style="font-size:11px">Compté automatiquement dans mon solde, sans saisie. Touche le nom d'une charge personnelle pour la retirer.</div>
     </div>
 
-    <div class="carte">
-      <h2 class="titre-tot"><span>Saisies du mois</span><span class="somme" id="nbSaisies"></span></h2>
-      <div id="listeComptes"></div>
-      <div class="hint" style="font-size:11px">Touche une saisie pour la modifier.</div>
-    </div>
     </div>
 
     <div id="vueFoyer" class="cache">
@@ -407,7 +416,7 @@ function rendrePerso(){
   $('listeRevFoyer').innerHTML = revs.length ? '' : '<div class="vide-msg">Aucun revenu du foyer ce mois-ci.</div>';
   revs.forEach(l=>{
     const el = document.createElement('div'); el.className='ligne';
-    el.innerHTML = `<div class="cat une"><b>${esc(l.categorie)}</b>${Number(l.part_x)===0.5?' (½)':''}</div>
+    el.innerHTML = `<div class="cat une"><b>${esc(VERS_PERSO[l.categorie]||l.categorie)}</b>${Number(l.part_x)===0.5?' (½)':''}</div>
       <div class="imp gain">${l.montant==null?'—':'+'+eur(maPart(l))}</div>`;
     $('listeRevFoyer').appendChild(el);
   });
@@ -440,10 +449,10 @@ $('bAjoutPerso').onclick = () => {
 // À partir de ce mois, ma part du foyer (charges, revenus, petites dépenses) entre toute seule dans mon solde.
 // Avant, l'historique repris d'Easy Home Finance contient déjà ces montants.
 const AUTO_DEPUIS = '2026-12-01';
-const CATS_DEP = ['Courses','Drives','Dépenses Pro','Cafés Goûters','Autre','Gasoil','Alexian','Bricolage','Voiture','Jardin','Vacances et repos','Pharmacie','NOËL','Activités sportives','Vêtements','Santé'];
-const CATS_REV = ['Intervention','CAF','Yoga','IMPÔTS'];
+const CATS_DEP = ['Courses','Drives','Pro','Snack','Gasoil','Alexian','Bricolage','Numérique','Voiture','Jardin','Vacances','Pharmacie','Noël','Sport','Vêtements','Santé'];
+const CATS_REV = ['Intervention','Caf','Yoga','Impôts'];
 const NB_CATS = 8; // catégories visibles avant « Plus »
-const VERS_PERSO = {Drive:'Drives', CLAE:'Alexian', Farandole:'Alexian'}; // catégorie du foyer -> catégorie de mes comptes
+const VERS_PERSO = {Drive:'Drives', CLAE:'Alexian', Farandole:'Alexian', CAF:'Caf'}; // catégorie du foyer -> catégorie de mes comptes
 const VERS_FOYER = {Drives:'Drive'};
 const isoJour = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const jjmm = j => j.slice(8,10)+'/'+j.slice(5,7);
@@ -531,7 +540,9 @@ function rendreSaisie(){
   const pliable = liste.length > NB_CATS+1;
   const tout = !pliable || cPlus || (cCat && liste.indexOf(cCat)>=NB_CATS);
   $('cCats').innerHTML='';
-  (tout ? liste : liste.slice(0,NB_CATS)).forEach(c=>{
+  const visibles = tout ? liste.slice() : liste.slice(0,NB_CATS);
+  if (cCat && !liste.includes(cCat)) visibles.unshift(cCat); // catégorie de l'historique, hors liste
+  visibles.forEach(c=>{
     const b=document.createElement('button'); b.className='chip'+(!libre&&c===cCat?' on':''); b.textContent=c;
     b.onclick=()=>{ cCat=c; $('cLibre').value=''; rendreSaisie(); }; $('cCats').appendChild(b);
   });
@@ -567,9 +578,10 @@ $('cAnnuler').onclick = () => { viderSaisie(); rendreComptes(); };
 function modifierCompte(l){
   cEdit = l; cSens = l.sens; cPart='aucune'; cPlus=false;
   const liste = cSens==='revenu' ? CATS_REV : CATS_DEP;
-  if (liste.includes(l.categorie)) { cCat = l.categorie; $('cLibre').value=''; } else { cCat = null; $('cLibre').value = l.categorie; }
+  if (l.categorie==='Autre') { cCat = null; $('cLibre').value = l.note||'Autre'; $('cNote').value = ''; }
+  else { cCat = l.categorie; $('cLibre').value = ''; $('cNote').value = l.note||''; }
   $('cMontant').value = String(l.montant).replace('.',',');
-  $('cNote').value = l.note||''; $('cDate').value = l.jour;
+  $('cDate').value = l.jour;
   rendreSaisie(); rendreComptes();
   $('carteSaisie').scrollIntoView({behavior:'smooth', block:'start'});
 }
@@ -577,10 +589,13 @@ function modifierCompte(l){
 $('cOk').onclick = async () => {
   const m = lireMontant($('cMontant').value);
   if (!(m>0)) { toast('Saisis un montant'); $('cMontant').focus(); return; }
-  const cat = $('cLibre').value.trim() || cCat;
+  const libre = $('cLibre').value.trim();
+  const cat = libre ? 'Autre' : cCat;
   if (!cat) { toast('Choisis une catégorie'); return; }
   const jour = $('cDate').value || isoJour(new Date());
-  const note = $('cNote').value.trim() || null;
+  let note = $('cNote').value.trim();
+  if (libre && libre.toLowerCase()!=='autre') note = note ? libre+' · '+note : libre; // comme dans Easy Home Finance : « Autre » + précision
+  note = note || null;
   const ceMois = jour.slice(0,7)+'-01' === iso(moisVu);
   const btn = $('cOk'); btn.disabled = true;
   try {
