@@ -92,6 +92,31 @@
   .inverse header{background:#fff;color:#1a3a6b;border:2px solid #1a3a6b}
   .inverse .nav{background:#1a3a6b;color:#fff}
   header{border:2px solid #1a3a6b}
+  /* Mes comptes */
+  .wrap{padding-bottom:86px}
+  #toast{bottom:78px;z-index:9}
+  .onglets{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:1fr 1fr;background:#fff;border-top:2px solid var(--vert);padding-bottom:env(safe-area-inset-bottom)}
+  .onglets button{border:none;background:#fff;color:var(--vert);font-size:15px;font-weight:600;padding:15px 6px;cursor:pointer}
+  .onglets button.on{background:var(--vert);color:#fff}
+  .solde{padding:12px 14px}
+  .solde-haut{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .solde .lbl{font-size:14px;font-weight:700;color:var(--vert);text-transform:uppercase;letter-spacing:.04em}
+  .solde .val{font-size:26px;font-weight:700;white-space:nowrap}
+  .solde-bas{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--gris);margin-top:8px;padding-top:8px;border-top:1px dashed var(--trait)}
+  .gain{color:#1b6e3a} .perte{color:var(--rouge)}
+  .sens{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+  .sens button{border:1.5px solid var(--vert);background:#fff;color:var(--vert);border-radius:12px;padding:10px 6px;font-size:15px;font-weight:600;cursor:pointer}
+  .sens button.on{background:var(--vert);color:#fff}
+  .chips2{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .chips2 .chip{flex:1 1 auto;padding:8px 10px;text-align:center}
+  .chips2 .chip.plus{border-style:dashed}
+  .duo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:8px}
+  .duo input{min-width:0;font-size:14px;padding:9px 8px;border:1.5px solid var(--trait);border-radius:12px;background:#fff;font-family:inherit}
+  .duo input:focus{outline:none;border-color:var(--vert)}
+  .part-lbl{margin-top:12px;text-align:center}
+  #cPart{margin-top:6px}
+  .ligne .cat.edit{cursor:pointer}
+  .ligne.enmodif{background:var(--vert2);border-radius:8px}
   .cache{display:none}
 </style>
 </head>
@@ -114,6 +139,60 @@
       <button class="nav" id="next" aria-label="Mois suivant">›</button>
     </header>
 
+    <div id="vueComptes">
+    <div class="carte solde">
+      <div class="solde-haut"><span class="lbl">Solde du mois</span><span class="val" id="soldeVal">…</span></div>
+      <div class="solde-bas"><span>Revenus <b class="gain" id="totRev"></b></span><span>Dépenses <b class="perte" id="totDep"></b></span></div>
+    </div>
+
+    <div class="carte" id="carteSaisie">
+      <h2 id="titreSaisie">Nouvelle saisie</h2>
+      <div class="sens" id="cSens">
+        <button data-sens="depense">Dépense</button>
+        <button data-sens="revenu">Revenu</button>
+      </div>
+      <input class="montant" id="cMontant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
+      <div class="chips2" id="cCats"></div>
+      <input class="libre" id="cLibre" type="text" maxlength="30" placeholder="Autre catégorie : à saisir" autocomplete="off">
+      <div class="duo">
+        <input id="cNote" type="text" maxlength="60" placeholder="Note ou client" autocomplete="off">
+        <input id="cDate" type="date" aria-label="Date">
+      </div>
+      <div id="cPartBloc">
+        <div class="hint part-lbl">Part de Caroline sur ce montant</div>
+        <div class="chips" id="cPart"></div>
+        <input class="libre cache" id="cPartMontant" type="text" inputmode="decimal" placeholder="Part de Caroline en €" autocomplete="off">
+      </div>
+      <button class="btn" id="cOk">Enregistrer</button>
+      <button class="btn sec cache" id="cAnnuler">Annuler la modification</button>
+    </div>
+
+    <div class="carte" id="carteFixesPerso">
+      <h2 class="titre-tot"><span>Mes dépenses fixes (FX)</span><span class="somme" id="sommePerso"></span></h2>
+      <div class="bloc">
+        <h3>Ma part des charges du foyer</h3>
+        <div id="listePart"></div>
+      </div>
+      <div class="bloc">
+        <h3>Mes charges personnelles</h3>
+        <div id="listePerso"></div>
+        <button class="ajout-perso ajout-lien" id="bAjoutPerso">+ Ajouter une dépense</button>
+      </div>
+      <div class="bloc">
+        <h3 class="titre-tot"><span>Ma part des revenus du foyer</span><span class="somme" id="sommeRevFoyer"></span></h3>
+        <div id="listeRevFoyer"></div>
+      </div>
+      <div class="hint" style="font-size:11px">Compté automatiquement dans mon solde, sans saisie. Touche le nom d'une charge personnelle pour la retirer.</div>
+    </div>
+
+    <div class="carte">
+      <h2 class="titre-tot"><span>Saisies du mois</span><span class="somme" id="nbSaisies"></span></h2>
+      <div id="listeComptes"></div>
+      <div class="hint" style="font-size:11px">Touche une saisie pour la modifier.</div>
+    </div>
+    </div>
+
+    <div id="vueFoyer" class="cache">
     <div class="carte">
       <h2>Nouvelle dépense</h2>
       <input class="montant" id="montant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
@@ -155,27 +234,19 @@
       <div class="val" id="virVal">…</div>
     </div>
 
-    <div class="carte">
-      <h2 class="titre-tot"><span>Mes dépenses fixes (FX)</span><span class="somme" id="sommePerso"></span></h2>
-      <div class="bloc">
-        <h3>Ma part des charges du foyer</h3>
-        <div id="listePart"></div>
-      </div>
-      <div class="bloc">
-        <h3>Mes charges personnelles</h3>
-        <div id="listePerso"></div>
-        <button class="ajout-perso ajout-lien" id="bAjoutPerso">+ Ajouter une dépense</button>
-      </div>
-      <div class="hint" style="font-size:11px">N'entre pas dans le virement. Touche le nom d'une charge personnelle pour la retirer.</div>
     </div>
 
     <div class="carte">
       <h2>Sauvegarde</h2>
       <button class="btn" id="bExport">Exporter en CSV</button>
-      <div class="hint">Télécharge toutes les dépenses (tous les mois). Range le fichier dans ton Drive perso.</div>
+      <div class="hint">Télécharge tout : mes comptes et le foyer, tous les mois. Range le fichier dans ton Drive perso.</div>
     </div>
   </div>
 </div>
+<nav class="onglets cache" id="onglets">
+  <button data-vue="Comptes" class="on">Mes comptes</button>
+  <button data-vue="Foyer">Foyer</button>
+</nav>
 <div id="toast"></div>
 
 <script>
@@ -275,6 +346,7 @@ let perso = [];
 // Ma part d'une charge fixe du foyer, arrondie au centime supérieur à partir du demi
 const maPart = l => Math.round(Math.round((Number(l.montant)||0)*100) * Number(l.part_x))/100;
 const partsFoyer = t => t.filter(l=>l.fixe && l.sens!=='recette' && Number(l.part_x)>0 && l.categorie!=='C2S').sort((a,b)=>a.ordre-b.ordre);
+const revenusFoyer = t => t.filter(l=>l.fixe && l.sens==='recette' && Number(l.part_x)>0).sort((a,b)=>a.ordre-b.ordre);
 const lireMontant = t => t.trim()==='' ? null : parseFloat(t.replace(',','.').replace(/[^\d.-]/g,''));
 
 async function chargerPerso(){
@@ -315,6 +387,16 @@ function rendrePerso(){
   });
   const total = parts.reduce((s,l)=>s+maPart(l),0) + perso.reduce((s,l)=>s+(Number(l.montant)||0),0);
   $('sommePerso').textContent = eur(total);
+  const revs = revenusFoyer(lignes);
+  $('listeRevFoyer').innerHTML = revs.length ? '' : '<div class="vide-msg">Aucun revenu du foyer ce mois-ci.</div>';
+  revs.forEach(l=>{
+    const el = document.createElement('div'); el.className='ligne';
+    el.innerHTML = `<div class="cat une"><b>${esc(l.categorie)}</b>${Number(l.part_x)===0.5?' (½)':''}</div>
+      <div class="imp gain">${l.montant==null?'—':'+'+eur(maPart(l))}</div>`;
+    $('listeRevFoyer').appendChild(el);
+  });
+  $('sommeRevFoyer').textContent = eur(revs.reduce((s,l)=>s+maPart(l),0));
+  rendreComptes();
 }
 
 $('bAjoutPerso').onclick = () => {
@@ -337,6 +419,194 @@ $('bAjoutPerso').onclick = () => {
   };
   btn.after(f);
 };
+
+// ---------- Mes comptes : mes dépenses et mes revenus personnels ----------
+// À partir de ce mois, ma part du foyer (charges, revenus, petites dépenses) entre toute seule dans mon solde.
+// Avant, l'historique repris d'Easy Home Finance contient déjà ces montants.
+const AUTO_DEPUIS = '2026-12-01';
+const CATS_DEP = ['Courses','Drives','Dépenses Pro','Cafés Goûters','Autre','Gasoil','Alexian','Bricolage','Voiture','Jardin','Vacances et repos','Pharmacie','NOËL','Activités sportives','Vêtements','Santé'];
+const CATS_REV = ['Intervention','Yoga','IMPÔTS','Autre'];
+const NB_CATS = 8; // catégories visibles avant « Plus »
+const VERS_PERSO = {Drive:'Drives', CLAE:'Alexian', Farandole:'Alexian'}; // catégorie du foyer -> catégorie de mes comptes
+const VERS_FOYER = {Drives:'Drive'};
+const isoJour = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const jjmm = j => j.slice(8,10)+'/'+j.slice(5,7);
+const cents = n => Math.round((Number(n)||0)*100);
+const autoActif = () => iso(moisVu) >= AUTO_DEPUIS;
+
+let comptes = [];
+let cSens = 'depense', cCat = null, cPart = 'aucune', cPlus = false, cEdit = null;
+
+async function chargerComptes(){
+  const m = iso(moisVu);
+  const { data, error } = await SB.from('comptes_perso').select('*').gte('jour', m).lt('jour', iso(decale(moisVu,1))).order('jour',{ascending:false}).order('created_at',{ascending:false});
+  if (error) { toast('Erreur : '+error.message); return; }
+  if (m !== iso(moisVu)) return; // le mois affiché a changé pendant la lecture
+  comptes = data; rendreComptes();
+}
+
+// Petites dépenses du foyer dont une part me revient (payées par C pour moi, ou communes)
+function partsPetites(){
+  if (!autoActif()) return [];
+  return lignes.filter(l=>!l.fixe && maPart(l)>0).map(l=>({
+    auto:true, id:'f'+l.id, sens: l.sens==='recette' ? 'revenu' : 'depense',
+    categorie: VERS_PERSO[l.categorie]||l.categorie, note: VERS_PERSO[l.categorie] ? l.categorie : null,
+    montant: maPart(l), jour: isoJour(new Date(l.created_at)), created_at: l.created_at
+  }));
+}
+
+function rendreComptes(){
+  const auto = partsPetites();
+  let dep = 0, rev = 0;
+  comptes.concat(auto).forEach(l=>{ if (l.sens==='revenu') rev += cents(l.montant); else dep += cents(l.montant); });
+  if (autoActif()) {
+    partsFoyer(lignes).forEach(l=>{ dep += cents(maPart(l)); });
+    perso.forEach(l=>{ dep += cents(l.montant); });
+    revenusFoyer(lignes).forEach(l=>{ rev += cents(maPart(l)); });
+  }
+  const solde = rev - dep;
+  $('soldeVal').textContent = (solde<0?'−':'+')+eur(Math.abs(solde)/100);
+  $('soldeVal').className = 'val '+(solde<0?'perte':'gain');
+  $('totRev').textContent = '+'+eur(rev/100);
+  $('totDep').textContent = '−'+eur(dep/100);
+  $('carteFixesPerso').classList.toggle('cache', !autoActif());
+
+  const tous = comptes.concat(auto).sort((a,b)=> a.jour<b.jour ? 1 : a.jour>b.jour ? -1 : new Date(b.created_at)-new Date(a.created_at));
+  $('nbSaisies').textContent = tous.length ? String(tous.length) : '';
+  $('listeComptes').innerHTML = tous.length ? '' : '<div class="vide-msg">Aucune saisie ce mois-ci.</div>';
+  tous.forEach(l=>{
+    const el = document.createElement('div'); el.className='ligne'+(cEdit && cEdit.id===l.id?' enmodif':'');
+    el.innerHTML = `<div class="cat${l.auto?'':' edit'}"><div class="une"><b>${esc(l.categorie)}</b>${l.note?' · '+esc(l.note):''}</div><div class="sous">${jjmm(l.jour)}${l.auto?' · ma part, depuis le foyer':l.foyer_id?' · part de C notée au foyer':''}</div></div>
+      <div class="imp ${l.sens==='revenu'?'gain':'perte'}">${l.sens==='revenu'?'+':'−'}${eur(l.montant)}</div>
+      ${l.auto?'<span class="tag" style="cursor:default">foyer</span>':'<button class="suppr" aria-label="Supprimer">✕</button>'}`;
+    if (!l.auto) {
+      el.querySelector('.cat').onclick = () => modifierCompte(l);
+      armerSupprCompte(el.querySelector('.suppr'), l);
+    }
+    $('listeComptes').appendChild(el);
+  });
+}
+
+function armerSupprCompte(btn, l){
+  btn.onclick = async () => {
+    if (!btn.classList.contains('arme')) {
+      btn.classList.add('arme'); btn.textContent = l.foyer_id ? 'Suppr. + part C' : 'Supprimer';
+      setTimeout(()=>{ btn.classList.remove('arme'); btn.textContent='✕'; },3000);
+      return;
+    }
+    const { error } = await SB.from('comptes_perso').delete().eq('id',l.id);
+    if (error) { toast('Erreur : '+error.message); return; }
+    if (l.foyer_id) { // la part de Caroline saisie en même temps part avec
+      const r = await SB.from('depenses').delete().eq('id',l.foyer_id);
+      if (r.error) toast('Part de Caroline non supprimée : '+r.error.message);
+      else lignes = lignes.filter(x=>x.id!==l.foyer_id);
+    }
+    comptes = comptes.filter(x=>x.id!==l.id);
+    if (cEdit && cEdit.id===l.id) viderSaisie();
+    rendre(); toast('Supprimée');
+  };
+}
+
+function rendreSaisie(){
+  const libre = $('cLibre').value.trim();
+  $('cLibre').classList.toggle('on', !!libre);
+  document.querySelectorAll('#cSens button').forEach(b=>b.classList.toggle('on', b.dataset.sens===cSens));
+  const liste = cSens==='revenu' ? CATS_REV : CATS_DEP;
+  const pliable = liste.length > NB_CATS+1;
+  const tout = !pliable || cPlus || (cCat && liste.indexOf(cCat)>=NB_CATS);
+  $('cCats').innerHTML='';
+  (tout ? liste : liste.slice(0,NB_CATS)).forEach(c=>{
+    const b=document.createElement('button'); b.className='chip'+(!libre&&c===cCat?' on':''); b.textContent=c;
+    b.onclick=()=>{ cCat=c; $('cLibre').value=''; rendreSaisie(); }; $('cCats').appendChild(b);
+  });
+  if (pliable) {
+    const b=document.createElement('button'); b.className='chip plus'; b.textContent = tout ? 'Moins' : 'Plus…';
+    b.onclick=()=>{ cPlus=!tout; if (!cPlus && cCat && liste.indexOf(cCat)>=NB_CATS) cCat=null; rendreSaisie(); }; $('cCats').appendChild(b);
+  }
+  // part de Caroline : seulement pour une nouvelle dépense
+  $('cPartBloc').classList.toggle('cache', cSens!=='depense' || !!cEdit);
+  $('cPart').innerHTML='';
+  [['aucune','Aucune'],['moitie','Moitié'],['montant','Montant…']].forEach(([v,t])=>{
+    const b=document.createElement('button'); b.className='chip'+(v===cPart?' on':''); b.textContent=t;
+    b.onclick=()=>{ cPart=v; rendreSaisie(); if (v==='montant') $('cPartMontant').focus(); }; $('cPart').appendChild(b);
+  });
+  $('cPartMontant').classList.toggle('cache', cPart!=='montant');
+  $('titreSaisie').textContent = cEdit ? 'Modifier la saisie' : 'Nouvelle saisie';
+  $('cOk').textContent = cEdit ? 'Modifier' : 'Enregistrer';
+  $('cAnnuler').classList.toggle('cache', !cEdit);
+}
+$('cLibre').oninput = rendreSaisie;
+document.querySelectorAll('#cSens button').forEach(b=>{
+  b.onclick = () => { if (cSens===b.dataset.sens) return; cSens=b.dataset.sens; cPlus=false; cCat = cSens==='revenu' ? 'Intervention' : null; $('cLibre').value=''; rendreSaisie(); };
+});
+
+function viderSaisie(){
+  cEdit=null; cSens='depense'; cCat=null; cPart='aucune'; cPlus=false;
+  ['cMontant','cLibre','cNote','cPartMontant'].forEach(i=>$(i).value='');
+  $('cDate').value = isoJour(new Date());
+  rendreSaisie();
+}
+$('cAnnuler').onclick = () => { viderSaisie(); rendreComptes(); };
+
+function modifierCompte(l){
+  cEdit = l; cSens = l.sens; cPart='aucune'; cPlus=false;
+  const liste = cSens==='revenu' ? CATS_REV : CATS_DEP;
+  if (liste.includes(l.categorie)) { cCat = l.categorie; $('cLibre').value=''; } else { cCat = null; $('cLibre').value = l.categorie; }
+  $('cMontant').value = String(l.montant).replace('.',',');
+  $('cNote').value = l.note||''; $('cDate').value = l.jour;
+  rendreSaisie(); rendreComptes();
+  $('carteSaisie').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+$('cOk').onclick = async () => {
+  const m = lireMontant($('cMontant').value);
+  if (!(m>0)) { toast('Saisis un montant'); $('cMontant').focus(); return; }
+  const cat = $('cLibre').value.trim() || cCat;
+  if (!cat) { toast('Choisis une catégorie'); return; }
+  const jour = $('cDate').value || isoJour(new Date());
+  const note = $('cNote').value.trim() || null;
+  const ceMois = jour.slice(0,7)+'-01' === iso(moisVu);
+  const btn = $('cOk'); btn.disabled = true;
+  try {
+    if (cEdit) {
+      const { data, error } = await SB.from('comptes_perso').update({jour, sens:cSens, categorie:cat, montant:m, note}).eq('id',cEdit.id).select().single();
+      if (error) { toast('Erreur : '+error.message); return; }
+      comptes = comptes.filter(x=>x.id!==data.id); if (ceMois) comptes.push(data);
+      viderSaisie(); rendre(); toast('Modifiée'); return;
+    }
+    let partC = 0;
+    if (cSens==='depense' && cPart==='moitie') partC = Math.round(cents(m)/2)/100;
+    if (cSens==='depense' && cPart==='montant') {
+      partC = lireMontant($('cPartMontant').value);
+      if (!(partC>0) || cents(partC)>cents(m)) { toast('Part de Caroline : entre 0 et '+eur(m)); $('cPartMontant').focus(); return; }
+    }
+    const mien = (cents(m)-cents(partC))/100;
+    let foyer = null;
+    if (partC>0) { // la part de Caroline va dans le calcul du virement
+      const r = await SB.from('depenses').insert({mois: jour.slice(0,7)+'-01', categorie: (note||VERS_FOYER[cat]||cat).slice(0,30), montant: partC, fixe:false, sens:'depense', payeur:'Xavier', part_x:0}).select().single();
+      if (r.error) { toast('Erreur : '+r.error.message); return; }
+      foyer = r.data;
+    }
+    if (mien>0) {
+      const r = await SB.from('comptes_perso').insert({jour, sens:cSens, categorie:cat, montant:mien, note, foyer_id: foyer ? foyer.id : null}).select().single();
+      if (r.error) { if (foyer) await SB.from('depenses').delete().eq('id',foyer.id); toast('Erreur : '+r.error.message); return; }
+      if (ceMois) comptes.push(r.data);
+    }
+    if (foyer && ceMois) lignes.push(foyer);
+    viderSaisie(); rendre();
+    toast(eur(mien)+(cSens==='revenu'?' reçu':' dépensé')+(partC>0?' · '+eur(partC)+' pour C':'')+(ceMois?'':' ('+nomMois(new Date(jour.slice(0,7)+'-01T00:00'))+')'));
+  } finally { btn.disabled = false; }
+};
+
+document.querySelectorAll('#onglets button').forEach(b=>{
+  b.onclick = () => {
+    const v = b.dataset.vue;
+    $('vueComptes').classList.toggle('cache', v!=='Comptes');
+    $('vueFoyer').classList.toggle('cache', v!=='Foyer');
+    document.querySelectorAll('#onglets button').forEach(x=>x.classList.toggle('on', x===b));
+    window.scrollTo(0,0);
+  };
+});
 
 // ---------- Affichage ----------
 function rendre(){
@@ -494,8 +764,8 @@ document.querySelectorAll('.qui button').forEach(b=>{
   };
 });
 
-$('prev').onclick = () => { moisVu = decale(moisVu,-1); colorer(); rendreChips(); charger(); };
-$('next').onclick = () => { moisVu = decale(moisVu,1); colorer(); rendreChips(); charger(); };
+$('prev').onclick = () => { moisVu = decale(moisVu,-1); comptes = []; colorer(); rendreChips(); charger(); chargerComptes(); };
+$('next').onclick = () => { moisVu = decale(moisVu,1); comptes = []; colorer(); rendreChips(); charger(); chargerComptes(); };
 
 $('bExport').onclick = async () => {
   const { data, error } = await SB.from('depenses').select('*').order('mois').order('fixe',{ascending:false}).order('ordre').order('created_at');
@@ -515,6 +785,13 @@ $('bExport').onclick = async () => {
   if (rp.error) { toast('Erreur : '+rp.error.message); return; }
   lignes.push([],['Mes charges personnelles fixes']);
   rp.data.forEach(l => lignes.push(['','',l.categorie,l.montant]));
+  lignes.push([],['Mes comptes (saisies personnelles)'],['Date','Sens','Catégorie','Montant','Note']);
+  for (let de = 0; ; de += 1000) {
+    const rc = await SB.from('comptes_perso').select('*').order('jour').order('created_at').range(de, de+999);
+    if (rc.error) { toast('Erreur : '+rc.error.message); return; }
+    rc.data.forEach(l => lignes.push([l.jour, l.sens==='revenu'?'revenu':'dépense', l.categorie, (l.sens==='revenu'?1:-1)*Number(l.montant), l.note]));
+    if (rc.data.length < 1000) break;
+  }
   const csv = '\ufeff' + lignes.map(r => r.map(q).join(',')).join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
@@ -524,7 +801,7 @@ $('bExport').onclick = async () => {
 };
 
 let appLancee = false;
-function afficherApp(){ if (appLancee) return; appLancee = true; $('app').classList.remove('cache'); colorer(); rendreChips(); charger(); chargerPerso(); }
+function afficherApp(){ if (appLancee) return; appLancee = true; $('app').classList.remove('cache'); $('onglets').classList.remove('cache'); colorer(); rendreChips(); viderSaisie(); charger(); chargerPerso(); chargerComptes(); }
 demarrer();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
