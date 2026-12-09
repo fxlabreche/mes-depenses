@@ -117,6 +117,22 @@
   #cPart{margin-top:6px}
   .ligne .cat.edit{cursor:pointer}
   .ligne.enmodif{background:var(--vert2);border-radius:8px}
+  /* encarts de saisie resserrés : mêmes tailles d'écriture que « Mes dépenses fixes » */
+  .saisie{padding:8px 10px}
+  .saisie h2{margin:0 0 6px}
+  .saisie .montant{font-size:15px;font-weight:700;padding:6px 10px;border-radius:10px}
+  .saisie .chips,.saisie .chips2{gap:5px;margin-top:6px}
+  .saisie .chip{font-size:13px;padding:5px 8px}
+  .saisie .libre{font-size:13px;padding:6px 10px;margin-top:6px}
+  .saisie .qui{gap:6px;margin-top:8px}
+  .saisie .qui button{font-size:13px;padding:7px 4px;border-radius:10px}
+  .saisie .sens{gap:6px;margin-bottom:6px}
+  .saisie .sens button{font-size:13px;padding:6px;border-radius:10px}
+  .saisie .duo{margin-top:6px}
+  .saisie .duo input{font-size:13px;padding:6px 8px;border-radius:10px}
+  .saisie .part-lbl{font-size:11px;margin-top:8px}
+  .saisie #cPart{margin-top:4px}
+  .saisie .btn{font-size:13px;padding:8px;margin-top:8px;border-radius:10px}
   .cache{display:none}
 </style>
 </head>
@@ -145,7 +161,7 @@
       <div class="solde-bas"><span>Revenus <b class="gain" id="totRev"></b></span><span>Dépenses <b class="perte" id="totDep"></b></span></div>
     </div>
 
-    <div class="carte" id="carteSaisie">
+    <div class="carte saisie" id="carteSaisie">
       <h2 id="titreSaisie">Nouvelle saisie</h2>
       <div class="sens" id="cSens">
         <button data-sens="depense">Dépense</button>
@@ -193,7 +209,7 @@
     </div>
 
     <div id="vueFoyer" class="cache">
-    <div class="carte">
+    <div class="carte saisie">
       <h2>Nouvelle dépense</h2>
       <input class="montant" id="montant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
       <div class="chips" id="cats"></div>
@@ -425,7 +441,7 @@ $('bAjoutPerso').onclick = () => {
 // Avant, l'historique repris d'Easy Home Finance contient déjà ces montants.
 const AUTO_DEPUIS = '2026-12-01';
 const CATS_DEP = ['Courses','Drives','Dépenses Pro','Cafés Goûters','Autre','Gasoil','Alexian','Bricolage','Voiture','Jardin','Vacances et repos','Pharmacie','NOËL','Activités sportives','Vêtements','Santé'];
-const CATS_REV = ['Intervention','Yoga','IMPÔTS','Autre'];
+const CATS_REV = ['Intervention','CAF','Yoga','IMPÔTS'];
 const NB_CATS = 8; // catégories visibles avant « Plus »
 const VERS_PERSO = {Drive:'Drives', CLAE:'Alexian', Farandole:'Alexian'}; // catégorie du foyer -> catégorie de mes comptes
 const VERS_FOYER = {Drives:'Drive'};
