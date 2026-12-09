@@ -160,6 +160,11 @@
   .gt th:first-child,.gt td:first-child{text-align:left;padding-left:0;text-transform:capitalize}
   .gt tr.tot td{font-weight:700;border-top:2px solid var(--vert)}
   .retour{border:none;background:var(--vert2);color:var(--vert);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:8px}
+  /* Foyer : nouvelle saisie (dépense ou revenu, partage libre) */
+  .saisie .qui{grid-template-columns:repeat(4,1fr)}
+  .saisie .qui button{font-size:12px;padding:7px 2px}
+  .qui button.on{background:var(--vert);color:#fff}
+  #fPayeur,#fPart{margin-top:4px}
   .cache{display:none}
 </style>
 </head>
@@ -249,20 +254,33 @@
 
     <div id="vueFoyer" class="cache">
     <div class="carte saisie">
-      <h2>Nouvelle dépense</h2>
+      <h2>Nouvelle saisie</h2>
+      <div class="sens" id="fSens">
+        <button data-sens="depense">Dépense</button>
+        <button data-sens="recette">Revenu</button>
+      </div>
       <input class="montant" id="montant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
       <div class="chips" id="cats"></div>
       <input class="libre" id="libre" type="text" maxlength="30" placeholder="Autre : à saisir" autocomplete="off">
       <div class="chips" id="moisChoix"></div>
-      <div class="qui">
+      <div class="qui" id="fQui">
         <button data-qui="caro">À payer<br>par C</button>
         <button data-qui="moi">À payer<br>par FX</button>
         <button data-qui="commune">Commune<br>(50/50)</button>
+        <button data-qui="libre" id="fAutre">Autre<br>partage</button>
+      </div>
+      <div id="fLibre" class="cache">
+        <div class="hint part-lbl" id="fPayeurLbl">Payé par</div>
+        <div class="chips" id="fPayeur"></div>
+        <div class="hint part-lbl">Part de Caroline sur ce montant</div>
+        <div class="chips" id="fPart"></div>
+        <input class="libre cache" id="fPartMontant" type="text" inputmode="decimal" placeholder="Part de Caroline en €" autocomplete="off">
+        <button class="btn" id="fOk">Enregistrer</button>
       </div>
     </div>
 
     <div class="carte">
-      <h2>Petites dépenses</h2>
+      <h2>Saisies du mois</h2>
       <div id="listePetites"></div>
       <div class="total" id="totPetites"></div>
     </div>
@@ -343,9 +361,12 @@ function impact(l){
 }
 function libelleQui(l){
   if (l.fixe) return l.sens==='recette' ? 'perçu par '+(l.payeur==='Xavier'?'FX':'C') : 'payé par '+(l.payeur==='Xavier'?'FX':'C');
-  if (Number(l.part_x)===0) return 'à payer par C';
-  if (Number(l.part_x)===1) return 'à payer par FX';
-  return 'commune, payée par '+(l.payeur==='Xavier'?'FX':'C');
+  const p = Number(l.part_x), qui = l.payeur==='Xavier' ? 'FX' : 'C', partC = eur((Number(l.montant)||0)*(1-p));
+  if (l.sens==='recette') return 'encaissé par '+qui+' · part de C '+partC;
+  if (p===0) return 'à payer par C';
+  if (p===1) return 'à payer par FX';
+  if (p===0.5) return 'commune, payée par '+qui;
+  return 'payée par '+qui+' · part de C '+partC;
 }
 
 // ---------- Auth ----------
@@ -529,11 +550,16 @@ async function chargerComptes(){
 }
 
 // Petites dépenses du foyer dont une part me revient (payées par C pour moi, ou communes)
+// Catégorie de mes comptes pour une ligne du foyer : un nom hors liste est rangé dans « Autre »
+function catPerso(l){
+  const c = VERS_PERSO[l.categorie]||l.categorie;
+  return (l.sens==='recette' ? CATS_REV : CATS_DEP).includes(c) ? c : 'Autre';
+}
 function partsPetites(){
   if (!autoActif()) return [];
   return lignes.filter(l=>!l.fixe && maPart(l)>0).map(l=>({
     auto:true, id:'f'+l.id, sens: l.sens==='recette' ? 'revenu' : 'depense',
-    categorie: VERS_PERSO[l.categorie]||l.categorie, note: VERS_PERSO[l.categorie] ? l.categorie : null,
+    categorie: catPerso(l), note: catPerso(l)!==l.categorie ? l.categorie : null,
     montant: maPart(l), jour: isoJour(new Date(l.created_at)), created_at: l.created_at
   }));
 }
@@ -546,8 +572,8 @@ function parCategorie(m, cs, fs){
   if (m >= AUTO_DEPUIS) {
     partsFoyer(fs).forEach(l => add(dep, 'Dépenses fixes', cents(maPart(l))));
     persoPour(m).forEach(l => add(dep, 'Dépenses fixes', cents(l.montant)));
-    revenusFoyer(fs).forEach(l => add(rev, VERS_PERSO[l.categorie]||l.categorie, cents(maPart(l))));
-    fs.filter(l=>!l.fixe && maPart(l)>0).forEach(l => add(l.sens==='recette' ? rev : dep, VERS_PERSO[l.categorie]||l.categorie, cents(maPart(l))));
+    revenusFoyer(fs).forEach(l => add(rev, catPerso(l), cents(maPart(l))));
+    fs.filter(l=>!l.fixe && maPart(l)>0).forEach(l => add(l.sens==='recette' ? rev : dep, catPerso(l), cents(maPart(l))));
   }
   return {dep, rev};
 }
@@ -850,19 +876,19 @@ function rendre(){
   const petites = lignes.filter(l=>!l.fixe).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   const fixes = lignes.filter(l=>l.fixe).sort((a,b)=>a.ordre-b.ordre);
 
-  $('listePetites').innerHTML = petites.length ? '' : '<div class="vide-msg">Aucune petite dépense ce mois-ci.</div>';
+  $('listePetites').innerHTML = petites.length ? '' : '<div class="vide-msg">Aucune saisie ce mois-ci.</div>';
   petites.forEach(l=>{
     const d = new Date(l.created_at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
     const i = impact(l);
     const el = document.createElement('div'); el.className='ligne';
-    el.innerHTML = `<div class="cat"><div class="une"><b>${esc(l.categorie)}</b> · ${eur(l.montant)}</div><div class="sous">${d} · ${libelleQui(l)}</div></div>
+    el.innerHTML = `<div class="cat"><div class="une"><b>${esc(l.categorie)}</b> · ${eur(l.montant)}${l.sens==='recette'?' · revenu':''}</div><div class="sous">${d} · ${libelleQui(l)}</div></div>
       <div class="imp ${i>=0?'pos':'neg'}">${i>=0?'+':'−'}${eur(Math.abs(i))}</div>
       <button class="suppr" aria-label="Supprimer">✕</button>`;
     armerSuppr(el.querySelector('.suppr'), l.id);
     $('listePetites').appendChild(el);
   });
   const tp = petites.reduce((s,l)=>s+impact(l),0);
-  $('totPetites').innerHTML = `<span>${petites.length} dépense(s)</span><span>${tp>=0?'+':'−'}${eur(Math.abs(tp))}</span>`;
+  $('totPetites').innerHTML = `<span>${petites.length} saisie(s)</span><span>${tp>=0?'+':'−'}${eur(Math.abs(tp))}</span>`;
 
   const charges = fixes.filter(l=>l.sens!=='recette'), revenus = fixes.filter(l=>l.sens==='recette');
   const somme = t => t.reduce((s,l)=>s+(Number(l.montant)||0),0);
@@ -976,8 +1002,63 @@ function rendreChips(){
 }
 $('libre').oninput = rendreChips;
 
+let fSens = 'depense', fLibreOuvert = false, fPayeur = 'Xavier', fPart = 'montant';
+function rendreFoyerSaisie(){
+  const rev = fSens==='recette';
+  document.querySelectorAll('#fSens button').forEach(b=>b.classList.toggle('on', b.dataset.sens===fSens));
+  $('cats').classList.toggle('cache', rev);
+  $('libre').placeholder = rev ? 'Nom du revenu : à saisir' : 'Autre : à saisir';
+  $('fQui').classList.toggle('cache', rev);
+  $('fAutre').classList.toggle('on', fLibreOuvert);
+  $('fLibre').classList.toggle('cache', !(rev || fLibreOuvert));
+  $('fPayeurLbl').textContent = rev ? 'Encaissé par' : 'Payé par';
+  const puces = (id, choix, val, set) => {
+    $(id).innerHTML = '';
+    choix.forEach(([v,t])=>{
+      const b = document.createElement('button'); b.className = 'chip'+(v===val?' on':''); b.textContent = t;
+      b.onclick = () => { set(v); rendreFoyerSaisie(); if (v==='montant') $('fPartMontant').focus(); }; $(id).appendChild(b);
+    });
+  };
+  puces('fPayeur', [['Xavier','FX'],['Caro','Caroline']], fPayeur, v=>{ fPayeur = v; });
+  puces('fPart', [['moitie','Moitié'],['montant','Montant…']], fPart, v=>{ fPart = v; });
+  $('fPartMontant').classList.toggle('cache', fPart!=='montant');
+}
+function viderFoyerSaisie(){
+  $('montant').value=''; $('libre').value=''; $('fPartMontant').value='';
+  catChoisie=null; decalSaisie=0; fSens='depense'; fLibreOuvert=false; fPayeur='Xavier'; fPart='montant';
+  rendreChips(); rendreFoyerSaisie();
+}
+document.querySelectorAll('#fSens button').forEach(b=>{
+  b.onclick = () => {
+    if (fSens===b.dataset.sens) return;
+    fSens = b.dataset.sens; fLibreOuvert = false; fPayeur = 'Xavier'; fPart = fSens==='recette' ? 'moitie' : 'montant';
+    catChoisie = null; $('libre').value = ''; rendreChips(); rendreFoyerSaisie();
+  };
+});
+$('fOk').onclick = async () => {
+  const m = parseFloat($('montant').value.replace(',','.').replace(/[^\d.]/g,''));
+  if (!m || m<=0) { toast('Saisis un montant'); $('montant').focus(); return; }
+  const rev = fSens==='recette';
+  const cat = $('libre').value.trim() || (rev ? null : catChoisie);
+  if (!cat) { toast(rev ? 'Nomme ce revenu' : 'Choisis une catégorie'); if (rev) $('libre').focus(); return; }
+  let px = 0.5, partC = Math.round(cents(m)/2)/100;
+  if (fPart==='montant') {
+    partC = lireMontant($('fPartMontant').value);
+    if (partC===null || isNaN(partC) || partC<0 || cents(partC)>cents(m)) { toast('Part de Caroline : entre 0 et '+eur(m)); $('fPartMontant').focus(); return; }
+    px = Math.round((cents(m)-cents(partC))/cents(m)*1e8)/1e8; // part de FX, 8 décimales
+  }
+  const btn = $('fOk'); btn.disabled = true;
+  const { data, error } = await SB.from('depenses').insert({mois: iso(decale(moisVu, decalSaisie)), categorie: cat, montant: m, fixe:false, sens:fSens, payeur:fPayeur, part_x:px}).select().single();
+  btn.disabled = false;
+  if (error) { toast('Erreur : '+error.message); return; }
+  if (decalSaisie===0) lignes.push(data);
+  viderFoyerSaisie(); rendre();
+  toast(eur(m)+(rev?' de revenu':'')+' · part de C '+eur(partC)+(data.mois!==iso(moisVu)?' ('+nomMois(new Date(data.mois+'T00:00'))+')':''));
+};
+
 document.querySelectorAll('.qui button').forEach(b=>{
   b.onclick = async () => {
+    if (b.dataset.qui==='libre') { fLibreOuvert = !fLibreOuvert; fPart = 'montant'; rendreFoyerSaisie(); return; }
     const m = parseFloat($('montant').value.replace(',','.').replace(/[^\d.]/g,''));
     if (!m || m<=0) { toast('Saisis un montant'); $('montant').focus(); return; }
     const q = b.dataset.qui;
@@ -990,7 +1071,7 @@ document.querySelectorAll('.qui button').forEach(b=>{
     const { data, error } = await SB.from('depenses').insert(ligne).select().single();
     if (error) { toast('Erreur : '+error.message); return; }
     if (decalSaisie===0) lignes.push(data);
-    $('montant').value=''; $('libre').value=''; catChoisie=null; decalSaisie=0; rendreChips(); rendre();
+    viderFoyerSaisie(); rendre();
     toast(eur(m)+' ajouté'+(data.mois!==iso(moisVu)?' ('+nomMois(new Date(data.mois+'T00:00'))+')':''));
   };
 });
@@ -1032,7 +1113,7 @@ $('bExport').onclick = async () => {
 };
 
 let appLancee = false;
-function afficherApp(){ if (appLancee) return; appLancee = true; $('app').classList.remove('cache'); $('onglets').classList.remove('cache'); colorer(); rendreChips(); viderSaisie(); charger(); chargerPerso(); chargerComptes(); }
+function afficherApp(){ if (appLancee) return; appLancee = true; $('app').classList.remove('cache'); $('onglets').classList.remove('cache'); colorer(); rendreChips(); rendreFoyerSaisie(); viderSaisie(); charger(); chargerPerso(); chargerComptes(); }
 demarrer();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
