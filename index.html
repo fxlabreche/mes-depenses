@@ -11,7 +11,9 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-  :root{--vert:#1a3a6b;--vert2:#dbe5f5;--rouge:#b3261e;--gris:#555;--fond:#c9d4e8;--carte:#fff;--trait:#cfcfca}
+  :root{--bleu:#1a3a6b;--violet:#4b1f7a;--vert:#1a3a6b;--vert2:#dbe5f5;--rouge:#b3261e;--gris:#555;--fond:#c9d4e8;--carte:#fff;--trait:#cfcfca}
+  /* onglet Foyer : tout en violet foncé, pour ne pas le confondre avec Perso */
+  body.foyer{--vert:var(--violet);--vert2:#eadcf7;--fond:#d5c5ea}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:#222;font-size:16px;transition:background .25s}
   .wrap{max-width:560px;margin:0 auto;padding:12px 14px 40px}
@@ -89,9 +91,9 @@
   h2{text-align:center}
   h2.titre-tot{text-align:left}
   /* un mois sur deux, seul l'encart du mois est inversé */
-  .inverse header{background:#fff;color:#1a3a6b;border:2px solid #1a3a6b}
-  .inverse .nav{background:#1a3a6b;color:#fff}
-  header{border:2px solid #1a3a6b}
+  .inverse header{background:#fff;color:var(--vert);border:2px solid var(--vert)}
+  .inverse .nav{background:var(--vert);color:#fff}
+  header{border:2px solid var(--vert)}
   /* Mes comptes */
   .wrap{padding-bottom:86px}
   #toast{bottom:78px;z-index:9}
@@ -143,6 +145,11 @@
   /* graphiques */
   .onglets{grid-template-columns:1fr 1fr 1fr}
   .onglets button{font-size:14px;padding:15px 4px}
+  /* chaque onglet garde sa couleur, quel que soit l'onglet ouvert */
+  .onglets button{color:var(--bleu)}
+  .onglets button.on{background:var(--bleu);color:#fff}
+  .onglets button[data-vue="Foyer"]{color:var(--violet)}
+  .onglets button[data-vue="Foyer"].on{background:var(--violet);color:#fff}
   .gl{padding:7px 0;border-top:1px solid var(--trait);cursor:pointer}
   .gl:first-child{border-top:none}
   .gl-haut{display:flex;justify-content:space-between;gap:8px;font-size:13px}
@@ -213,7 +220,7 @@
     </div>
 
     <div class="carte saisie" id="carteSaisie">
-      <h2 id="titreSaisie">Nouvelle saisie</h2>
+      <h2 id="titreSaisie">Nouvelle saisie perso</h2>
       <div class="sens" id="cSens">
         <button data-sens="depense">Dépense</button>
         <button data-sens="revenu">Revenu</button>
@@ -276,7 +283,7 @@
 
     <div id="vueFoyer" class="cache">
     <div class="carte saisie">
-      <h2>Nouvelle saisie</h2>
+      <h2>Nouvelle saisie foyer</h2>
       <div class="sens" id="fSens">
         <button data-sens="depense">Dépense</button>
         <button data-sens="recette">Revenu</button>
@@ -337,12 +344,12 @@
     <div class="carte">
       <h2>Sauvegarde</h2>
       <button class="btn" id="bExport">Exporter en CSV</button>
-      <div class="hint">Télécharge tout : mes comptes et le foyer, tous les mois. Range le fichier dans ton Drive perso.</div>
+      <div class="hint">Télécharge tout : le perso et le foyer, tous les mois. Range le fichier dans ton Drive perso.</div>
     </div>
   </div>
 </div>
 <nav class="onglets cache" id="onglets">
-  <button data-vue="Comptes" class="on">Mes comptes</button>
+  <button data-vue="Comptes" class="on">Perso</button>
   <button data-vue="Graph">Graphiques</button>
   <button data-vue="Foyer">Foyer</button>
 </nav>
@@ -690,7 +697,7 @@ function rendreSaisie(){
     b.onclick=()=>{ cPart=v; rendreSaisie(); if (v==='montant') $('cPartMontant').focus(); }; $('cPart').appendChild(b);
   });
   $('cPartMontant').classList.toggle('cache', cPart!=='montant');
-  $('titreSaisie').textContent = cEdit ? 'Modifier la saisie' : 'Nouvelle saisie';
+  $('titreSaisie').textContent = cEdit ? 'Modifier la saisie' : 'Nouvelle saisie perso';
   $('cOk').textContent = cEdit ? 'Modifier' : 'Enregistrer';
   $('cAnnuler').classList.toggle('cache', !cEdit);
 }
@@ -767,6 +774,8 @@ document.querySelectorAll('#onglets button').forEach(b=>{
     vueActive = b.dataset.vue;
     ['Comptes','Graph','Foyer'].forEach(n=>$('vue'+n).classList.toggle('cache', n!==vueActive));
     document.querySelectorAll('#onglets button').forEach(x=>x.classList.toggle('on', x===b));
+    document.body.classList.toggle('foyer', vueActive==='Foyer');
+    document.querySelector('meta[name="theme-color"]').content = vueActive==='Foyer' ? '#4b1f7a' : '#1a3a6b';
     window.scrollTo(0,0);
     if (vueActive==='Graph') { gCat = null; chargerGraph(); }
   };
