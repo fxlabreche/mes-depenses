@@ -165,6 +165,25 @@
   .saisie .qui button{font-size:12px;padding:7px 2px}
   .qui button.on{background:var(--vert);color:#fff}
   #fPayeur,#fPart{margin-top:4px}
+  /* calculatrice sur les champs de montant */
+  .mt-calc{position:relative;min-width:0}
+  .mt-calc .montant{padding-left:34px;padding-right:34px}
+  .bcalc{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:none;border-radius:8px;background:none;color:var(--vert);cursor:pointer;padding:0}
+  .bcalc:active{background:var(--vert2)}
+  #calc{position:fixed;inset:0;z-index:8;background:#0007;display:flex;align-items:flex-end;justify-content:center}
+  #calc.cache{display:none}
+  .calc-boite{width:100%;max-width:560px;background:#fff;border-top:5px solid var(--vert);border-radius:16px 16px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));box-shadow:0 -4px 16px #0004}
+  .calc-ecran{border:2px solid var(--trait);border-radius:12px;padding:6px 12px;text-align:right;margin-bottom:8px}
+  .calc-sous{min-height:18px;font-size:13px;color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .calc-val{font-size:28px;font-weight:700;white-space:nowrap;overflow:hidden;display:flex;justify-content:flex-end}
+  .calc-touches{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .calc-touches button{border:1.5px solid var(--trait);border-radius:12px;background:#fff;color:#222;font-size:20px;font-weight:600;padding:11px 0;cursor:pointer;touch-action:manipulation;font-family:inherit}
+  .calc-touches button:active{background:var(--vert2)}
+  .calc-touches .op{background:var(--vert2);border-color:var(--vert2);color:var(--vert)}
+  .calc-touches .egal{background:var(--vert);border-color:var(--vert);color:#fff}
+  .calc-touches .l2{grid-column:span 2}
+  .calc-bas{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+  .calc-bas .btn{margin:0}
   .cache{display:none}
 </style>
 </head>
@@ -200,7 +219,10 @@
         <button data-sens="revenu">Revenu</button>
       </div>
       <div class="duo haut">
-        <input class="montant" id="cMontant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
+        <div class="mt-calc">
+          <input class="montant" id="cMontant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
+          <button type="button" class="bcalc" data-pour="cMontant" aria-label="Calculatrice"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg></button>
+        </div>
         <input id="cDate" type="date" aria-label="Date">
       </div>
       <div class="chips2" id="cCats"></div>
@@ -259,7 +281,10 @@
         <button data-sens="depense">Dépense</button>
         <button data-sens="recette">Revenu</button>
       </div>
-      <input class="montant" id="montant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
+      <div class="mt-calc">
+        <input class="montant" id="montant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
+        <button type="button" class="bcalc" data-pour="montant" aria-label="Calculatrice"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8.5 7.5h7"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/></svg></button>
+      </div>
       <div class="chips" id="cats"></div>
       <input class="libre" id="libre" type="text" maxlength="30" placeholder="Autre : à saisir" autocomplete="off">
       <div class="chips" id="moisChoix"></div>
@@ -321,6 +346,19 @@
   <button data-vue="Graph">Graphiques</button>
   <button data-vue="Foyer">Foyer</button>
 </nav>
+<div id="calc" class="cache">
+  <div class="calc-boite" role="dialog" aria-label="Calculatrice">
+    <div class="calc-ecran"><div class="calc-sous" id="calcSous"></div><div class="calc-val" id="calcVal">0</div></div>
+    <div class="calc-touches" id="calcTouches">
+      <button class="l2" data-k="C">C</button><button data-k="B" aria-label="Effacer">⌫</button><button class="op" data-k="÷">÷</button>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="op" data-k="×">×</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button class="op" data-k="−">−</button>
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button class="op" data-k="+">+</button>
+      <button class="l2" data-k="0">0</button><button data-k=",">,</button><button class="egal" data-k="=">=</button>
+    </div>
+    <div class="calc-bas"><button class="btn sec" id="calcAnnuler">Annuler</button><button class="btn" id="calcOk">OK</button></div>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -1111,6 +1149,98 @@ $('bExport').onclick = async () => {
   document.body.appendChild(a); a.click(); a.remove();
   toast('Export téléchargé');
 };
+
+// Calculatrice : bouton dans les champs de montant ; le résultat ne va dans le champ qu'après « OK »
+const OPS = '+−×÷';
+let calcE = '', calcFait = false, calcCible = null;
+const calcFmt = n => { n = Math.round(n*100)/100; return (Number.isInteger(n) ? String(n) : n.toFixed(2)).replace('.',',').replace('-','−'); };
+function calcEval(e){ // priorité à × et ÷ ; renvoie null si incomplet, NaN si division par zéro
+  e = e.replace(/[+−×÷,]+$/,'');
+  const jetons = e.match(/^−?\d+(?:,\d+)?|[+−×÷]|\d+(?:,\d+)?/g);
+  if (!jetons || jetons.join('')!==e) return null;
+  const n = t => parseFloat(t.replace(',','.').replace('−','-'));
+  const termes = [n(jetons[0])], signes = [];
+  for (let i=1; i<jetons.length; i+=2) {
+    const op = jetons[i], v = n(jetons[i+1]);
+    if (op==='×') termes[termes.length-1] *= v;
+    else if (op==='÷') { if (v===0) return NaN; termes[termes.length-1] /= v; }
+    else { signes.push(op); termes.push(v); }
+  }
+  return termes.reduce((s,t,i)=> i===0 ? t : (signes[i-1]==='+' ? s+t : s-t));
+}
+const calcAOp = e => /[+−×÷]/.test(e.slice(1));
+function calcRendre(sous){
+  $('calcVal').textContent = (calcE||'0').replace(/(?!^)([+−×÷])/g,' $1 ').trim();
+  if (sous!==undefined) { $('calcSous').textContent = sous; return; }
+  const r = calcAOp(calcE) ? calcEval(calcE) : null;
+  $('calcSous').textContent = r===null ? '' : (isNaN(r) ? 'Division par zéro' : '= '+calcFmt(r));
+}
+function calcTouche(k){
+  const der = calcE.slice(-1);
+  if (k==='C') { calcE=''; calcFait=false; }
+  else if (k==='B') { calcE = calcE.slice(0,-1); calcFait=false; }
+  else if (k==='=') {
+    if (!calcAOp(calcE)) return;
+    const r = calcEval(calcE);
+    if (r===null) return;
+    if (isNaN(r)) { calcRendre('Division par zéro'); return; }
+    const avant = calcE.replace(/[+−×÷,]+$/,'').replace(/(?!^)([+−×÷])/g,' $1 ').trim()+' =';
+    calcE = calcFmt(r); calcFait = true; calcRendre(avant); return;
+  }
+  else if (OPS.includes(k)) {
+    if (calcE==='') { if (k!=='−') return; calcE='−'; }
+    else if (calcE==='−') { if (k!=='−') calcE=''; }
+    else { calcE = calcE.replace(/[+−×÷,]+$/,'') + k; }
+    calcFait=false;
+  }
+  else if (k===',') {
+    if (calcFait) { calcE=''; calcFait=false; }
+    const nb = calcE.split(/[+−×÷]/).pop();
+    if (nb.includes(',')) return;
+    calcE += nb==='' ? '0,' : ',';
+  }
+  else { // chiffre
+    if (calcFait) { calcE=''; calcFait=false; }
+    const nb = calcE.split(/[+−×÷]/).pop();
+    if (nb.includes(',') && nb.split(',')[1].length>=2) return;
+    if (nb==='0') calcE = calcE.slice(0,-1);
+    if (calcE.length>=40) return;
+    calcE += k;
+  }
+  calcRendre();
+}
+function calcOuvrir(id){
+  calcCible = $(id);
+  if (document.activeElement) document.activeElement.blur(); // ferme le clavier du téléphone
+  const v = lireMontant(calcCible.value);
+  calcE = v>0 ? calcFmt(v) : ''; calcFait = false;
+  calcRendre(); $('calc').classList.remove('cache');
+}
+function calcFermer(){ $('calc').classList.add('cache'); calcCible = null; }
+function calcValider(){
+  const r = calcEval(calcE);
+  if (r===null) { toast('Saisis un calcul'); return; }
+  if (isNaN(r)) { toast('Division par zéro'); return; }
+  if (!(Math.round(r*100)>0)) { toast('Le résultat doit être positif'); return; }
+  calcCible.value = calcFmt(r);
+  calcCible.dispatchEvent(new Event('input',{bubbles:true}));
+  toast('Montant : '+eur(r));
+  calcFermer();
+}
+document.querySelectorAll('.bcalc').forEach(b => { b.onclick = () => calcOuvrir(b.dataset.pour); });
+$('calcTouches').onclick = e => { const b = e.target.closest('button'); if (b) calcTouche(b.dataset.k); };
+$('calcOk').onclick = calcValider;
+$('calcAnnuler').onclick = calcFermer;
+$('calc').onclick = e => { if (e.target===$('calc')) calcFermer(); };
+document.addEventListener('keydown', e => { // clavier du PC
+  if ($('calc').classList.contains('cache') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = {'*':'×','x':'×','X':'×','/':'÷',':':'÷','-':'−','.':',','Backspace':'B','Delete':'C'}[e.key] || e.key;
+  if (e.key==='Escape') calcFermer();
+  else if (e.key==='Enter') { if (calcAOp(calcE) && !calcFait) calcTouche('='); else calcValider(); }
+  else if (/^[0-9]$/.test(k) || OPS.includes(k) || [',','=','B','C'].includes(k)) calcTouche(k);
+  else return;
+  e.preventDefault();
+});
 
 let appLancee = false;
 function afficherApp(){ if (appLancee) return; appLancee = true; $('app').classList.remove('cache'); $('onglets').classList.remove('cache'); colorer(); rendreChips(); rendreFoyerSaisie(); viderSaisie(); charger(); chargerPerso(); chargerComptes(); }
