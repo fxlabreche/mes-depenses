@@ -119,26 +119,19 @@
   #cPart{margin-top:6px}
   .ligne .cat.edit{cursor:pointer}
   .ligne.enmodif{background:var(--vert2);border-radius:8px}
-  /* encarts de saisie resserrés : mêmes tailles d'écriture que « Mes dépenses fixes » */
-  .saisie{padding:8px 10px}
-  .saisie h2{margin:0 0 6px}
-  .saisie .montant{font-size:15px;font-weight:700;padding:6px 10px;border-radius:10px}
-  .saisie .chips,.saisie .chips2{gap:5px;margin-top:6px}
-  .saisie .chip{font-size:13px;padding:5px 8px}
-  .saisie .libre{font-size:13px;padding:6px 10px;margin-top:6px}
-  .saisie .qui{gap:6px;margin-top:8px}
-  .saisie .qui button{font-size:13px;padding:7px 4px;border-radius:10px}
-  .saisie .sens{gap:6px;margin-bottom:6px}
-  .saisie .sens button{font-size:13px;padding:6px;border-radius:10px}
-  .saisie .duo{margin-top:6px}
-  .saisie .duo input{font-size:13px;padding:6px 8px;border-radius:10px}
-  .saisie .part-lbl{font-size:11px;margin-top:8px}
-  .saisie #cPart{margin-top:4px}
-  .saisie .btn{font-size:13px;padding:8px;margin-top:8px;border-radius:10px}
+  /* encarts de saisie : grande écriture, comme à l'origine, pour faciliter la saisie */
+  .saisie .montant{font-weight:700}
+  .saisie .chips,.saisie .chips2{margin-top:8px}
+  .saisie .chips2 .chip{padding:8px 9px}
   .saisie .duo.haut{margin-top:0}
-  .saisie .duo .montant{font-size:15px;font-weight:700;border-width:2px}
-  .duo2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px}
-  .saisie .duo2 input{min-width:0;width:100%;margin-top:0;font-size:13px;padding:6px 10px;border:1.5px solid var(--trait);border-radius:20px;background:#fff;font-family:inherit;text-align:center}
+  .saisie .duo .montant{font-size:26px;border-width:2px;padding-left:6px}
+  .saisie .duo.haut input[type=date]{font-size:15px;padding:9px 6px}
+  .duo2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:8px}
+  .saisie .duo2 input{min-width:0;width:100%;margin-top:0;font-size:16px;padding:9px 8px;border:1.5px solid var(--trait);border-radius:20px;background:#fff;font-family:inherit;text-align:center}
+  /* sélecteur de l'onglet Graphiques : reste compact */
+  .modes{padding:8px 10px}
+  .modes .sens{gap:6px}
+  .modes .sens button{font-size:13px;padding:6px;border-radius:10px}
   .saisie .duo2 input:focus{outline:none;border-color:var(--vert)}
   .saisie .duo2 .libre.on{border:2px solid var(--vert);background:var(--vert2);font-weight:600}
   .solde .val{font-size:14px}
@@ -168,8 +161,8 @@
   .gt tr.tot td{font-weight:700;border-top:2px solid var(--vert)}
   .retour{border:none;background:var(--vert2);color:var(--vert);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;margin-bottom:8px}
   /* Foyer : nouvelle saisie (dépense ou revenu, partage libre) */
-  .saisie .qui{grid-template-columns:repeat(4,1fr)}
-  .saisie .qui button{font-size:12px;padding:7px 2px}
+  .saisie .qui{grid-template-columns:repeat(4,1fr);gap:6px}
+  .saisie .qui button{font-size:13px;padding:11px 2px}
   .qui button.on{background:var(--vert);color:#fff}
   #fPayeur,#fPart{margin-top:4px}
   /* calculatrice sur les champs de montant */
@@ -272,7 +265,7 @@
     </div>
 
     <div id="vueGraph" class="cache">
-    <div class="carte saisie">
+    <div class="carte modes">
       <div class="sens" id="gMode" style="margin-bottom:0">
         <button data-mode="mois">Ce mois</button>
         <button data-mode="annee">12 mois</button>
