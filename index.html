@@ -24,6 +24,10 @@
   .virement{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--vert);color:#fff;padding:10px 14px}
   .virement .lbl{font-size:15px}
   .virement .val{font-size:20px;font-weight:700;white-space:nowrap}
+  #fSens{grid-template-columns:1fr 1fr 1fr}
+  .avances{border-top:2px solid var(--vert)}
+  .avances .ligne{padding:6px 0}
+  #fAvOk{margin-top:8px}
   h2{font-size:15px;margin:0 0 10px;color:var(--vert);text-transform:uppercase;letter-spacing:.04em}
   .montant{width:100%;font-size:30px;padding:10px 12px;border:2px solid var(--trait);border-radius:12px;text-align:center}
   .montant:focus{outline:none;border-color:var(--vert)}
@@ -280,6 +284,7 @@
       <div class="sens" id="fSens">
         <button data-sens="depense">Dépense</button>
         <button data-sens="recette">Revenu</button>
+        <button data-sens="avance">Avance à C</button>
       </div>
       <div class="mt-calc">
         <input class="montant" id="montant" type="text" inputmode="decimal" placeholder="0,00 €" autocomplete="off">
@@ -301,6 +306,10 @@
         <div class="chips" id="fPart"></div>
         <input class="libre cache" id="fPartMontant" type="text" inputmode="decimal" placeholder="Part de Caroline en €" autocomplete="off">
         <button class="btn" id="fOk">Enregistrer</button>
+      </div>
+      <div id="fAvance" class="cache">
+        <div class="hint">Argent déjà versé à Caroline ce mois-ci : il sera déduit du virement de fin de mois. Ne compte pas dans tes dépenses perso.</div>
+        <button class="btn" id="fAvOk">Enregistrer l'avance</button>
       </div>
     </div>
 
@@ -327,6 +336,11 @@
       <div class="hint" style="font-size:11px">Touche un nom pour le retirer.</div>
     </div>
 
+    <div class="carte avances cache" id="carteAvances">
+      <h2 class="titre-tot"><span>Avances déjà versées à C</span><span class="somme" id="sommeAvances"></span></h2>
+      <div id="listeAvances"></div>
+      <div class="total" id="totAvant"></div>
+    </div>
     <div class="carte virement">
       <div class="lbl" id="virLbl">Virement à Caroline</div>
       <div class="val" id="virVal">…</div>
@@ -394,6 +408,7 @@ function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('on'); c
 // Ce que Xavier doit à Caro pour une ligne (négatif = Caro doit à Xavier)
 function impact(l){
   const m = Number(l.montant)||0, p = Number(l.part_x);
+  if (l.sens==='avance') return -m; // argent déjà versé à C, déduit du virement
   if (l.sens==='recette') return l.payeur==='Xavier' ? m*(1-p) : -m*p;
   return l.payeur==='Caro' ? m*p : -m*(1-p);
 }
@@ -461,7 +476,7 @@ let perso = [];      // charges personnelles valables pour le mois affiché
 let persoTous = [];  // toutes les périodes : debut / fin = premier et dernier mois d'application (null = sans limite)
 const persoPour = m => persoTous.filter(l => (!l.debut || l.debut <= m) && (!l.fin || l.fin >= m));
 // Ma part d'une charge fixe du foyer, arrondie au centime supérieur à partir du demi
-const maPart = l => Math.round(Math.round((Number(l.montant)||0)*100) * Number(l.part_x))/100;
+const maPart = l => l.sens==='avance' ? 0 : Math.round(Math.round((Number(l.montant)||0)*100) * Number(l.part_x))/100;
 const partsFoyer = t => t.filter(l=>l.fixe && l.sens!=='recette' && Number(l.part_x)>0 && l.categorie!=='C2S').sort((a,b)=>a.ordre-b.ordre);
 const revenusFoyer = t => t.filter(l=>l.fixe && l.sens==='recette' && Number(l.part_x)>0).sort((a,b)=>a.ordre-b.ordre);
 const lireMontant = t => t.trim()==='' ? null : parseFloat(t.replace(',','.').replace(/[^\d.-]/g,''));
@@ -910,10 +925,24 @@ function rendre(){
   colorer();
   $('titreMois').textContent = nomMois(moisVu);
   const total = lignes.reduce((s,l)=>s+impact(l),0);
-  if (total >= 0) { $('virLbl').textContent = 'Virement à Caroline'; $('virVal').textContent = eur(total); }
+  const avances = lignes.filter(l=>l.sens==='avance').sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+  const av = avances.reduce((s,l)=>s+(Number(l.montant)||0),0);
+  if (total >= 0) { $('virLbl').textContent = avances.length ? 'Reste à virer à Caroline' : 'Virement à Caroline'; $('virVal').textContent = eur(total); }
   else { $('virLbl').textContent = 'Caroline te doit'; $('virVal').textContent = eur(-total); }
+  $('carteAvances').classList.toggle('cache', !avances.length);
+  $('listeAvances').innerHTML = '';
+  avances.forEach(l=>{
+    const d = new Date(l.created_at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'});
+    const el = document.createElement('div'); el.className='ligne';
+    el.innerHTML = `<div class="cat"><div class="une"><b>Avance</b> · ${d}</div></div><div class="imp neg">−${eur(l.montant)}</div><button class="suppr" aria-label="Supprimer">✕</button>`;
+    armerSuppr(el.querySelector('.suppr'), l.id);
+    $('listeAvances').appendChild(el);
+  });
+  $('sommeAvances').textContent = '−'+eur(av);
+  const avant = total + av;
+  $('totAvant').innerHTML = `<span>Dû avant avances</span><span>${avant>=0?'':'−'}${eur(Math.abs(avant))}</span>`;
 
-  const petites = lignes.filter(l=>!l.fixe).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const petites = lignes.filter(l=>!l.fixe && l.sens!=='avance').sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   const fixes = lignes.filter(l=>l.fixe).sort((a,b)=>a.ordre-b.ordre);
 
   $('listePetites').innerHTML = petites.length ? '' : '<div class="vide-msg">Aucune saisie ce mois-ci.</div>';
@@ -1044,13 +1073,15 @@ $('libre').oninput = rendreChips;
 
 let fSens = 'depense', fLibreOuvert = false, fPayeur = 'Xavier', fPart = 'montant';
 function rendreFoyerSaisie(){
-  const rev = fSens==='recette';
+  const rev = fSens==='recette', avc = fSens==='avance';
   document.querySelectorAll('#fSens button').forEach(b=>b.classList.toggle('on', b.dataset.sens===fSens));
-  $('cats').classList.toggle('cache', rev);
+  $('fAvance').classList.toggle('cache', !avc);
+  $('libre').classList.toggle('cache', avc);
+  $('cats').classList.toggle('cache', rev || avc);
   $('libre').placeholder = rev ? 'Nom du revenu : à saisir' : 'Autre : à saisir';
-  $('fQui').classList.toggle('cache', rev);
+  $('fQui').classList.toggle('cache', rev || avc);
   $('fAutre').classList.toggle('on', fLibreOuvert);
-  $('fLibre').classList.toggle('cache', !(rev || fLibreOuvert));
+  $('fLibre').classList.toggle('cache', avc || !(rev || fLibreOuvert));
   $('fPayeurLbl').textContent = rev ? 'Encaissé par' : 'Payé par';
   const puces = (id, choix, val, set) => {
     $(id).innerHTML = '';
@@ -1075,6 +1106,17 @@ document.querySelectorAll('#fSens button').forEach(b=>{
     catChoisie = null; $('libre').value = ''; rendreChips(); rendreFoyerSaisie();
   };
 });
+$('fAvOk').onclick = async () => {
+  const m = parseFloat($('montant').value.replace(',','.').replace(/[^\d.]/g,''));
+  if (!m || m<=0) { toast('Saisis un montant'); $('montant').focus(); return; }
+  const btn = $('fAvOk'); btn.disabled = true;
+  const { data, error } = await SB.from('depenses').insert({mois: iso(decale(moisVu, decalSaisie)), categorie: 'Avance', montant: m, fixe:false, sens:'avance', payeur:'Xavier', part_x:0}).select().single();
+  btn.disabled = false;
+  if (error) { toast('Erreur : '+error.message); return; }
+  if (decalSaisie===0) lignes.push(data);
+  viderFoyerSaisie(); rendre();
+  toast('Avance '+eur(m)+' notée'+(data.mois!==iso(moisVu)?' ('+nomMois(new Date(data.mois+'T00:00'))+')':''));
+};
 $('fOk').onclick = async () => {
   const m = parseFloat($('montant').value.replace(',','.').replace(/[^\d.]/g,''));
   if (!m || m<=0) { toast('Saisis un montant'); $('montant').focus(); return; }
