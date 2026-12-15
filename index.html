@@ -147,6 +147,15 @@
   .onglets button.on{background:var(--bleu);color:#fff}
   .onglets button[data-vue="Foyer"]{color:var(--violet)}
   .onglets button[data-vue="Foyer"].on{background:var(--violet);color:#fff}
+  /* catégories perso : une seule ligne + bouton rond en pointillés */
+  .cats-ligne{display:flex;flex-wrap:nowrap;gap:6px;margin-top:8px;overflow:hidden}
+  .cats-ligne .chip{flex:1 1 auto;min-width:max-content;padding:8px 10px;text-align:center}
+  .cats-ligne .chip.plus-rond{flex:0 0 40px;min-width:40px;width:40px;height:40px;padding:0;border-radius:50%;border:2px dashed var(--vert);font-size:22px;font-weight:700;line-height:1;align-self:center}
+  .cats-ligne .chip.plus-rond.ouvert{background:var(--vert2)}
+  /* onglets du bas : trois boutons bien séparés */
+  .onglets{gap:6px;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:#e9ecf2;border-top:1px solid #0002;box-shadow:0 -2px 6px #0001}
+  .onglets button{background:#f7f8fb;border:1.5px solid #b9c1cf;border-radius:12px;padding:12px 4px}
+  .onglets button.on{border-color:transparent;box-shadow:0 1px 4px #0003}
   .gl{padding:7px 0;border-top:1px solid var(--trait);cursor:pointer}
   .gl:first-child{border-top:none}
   .gl-haut{display:flex;justify-content:space-between;gap:8px;font-size:13px}
@@ -229,7 +238,7 @@
         </div>
         <input id="cDate" type="date" aria-label="Date">
       </div>
-      <div class="chips2" id="cCats"></div>
+      <div id="cCats"></div>
       <div class="duo2">
         <input id="cNote" type="text" maxlength="60" placeholder="Note ou client" autocomplete="off">
         <input class="libre" id="cLibre" type="text" maxlength="30" placeholder="Autre : à saisir" autocomplete="off">
@@ -583,7 +592,8 @@ $('bAjoutPerso').onclick = () => {
 const AUTO_DEPUIS = '2026-12-01';
 const CATS_DEP = ['Courses','Drives','Pro','Snack','Gasoil','Alexian','Bricolage','Numérique','Voiture','Jardin','Vacances','Pharmacie','Noël','Sport','Vêtements','Santé'];
 const CATS_REV = ['Intervention','Caf','Yoga','Impôts'];
-const NB_CATS = 8; // catégories visibles avant « Plus »
+const FREQ_DEP = ['Courses','Drives','Gasoil']; // sur la ligne unique, avant « + »
+let catsSerre = false; // true si Gasoil ne tient pas sur la ligne
 const VERS_PERSO = {Drive:'Drives', CLAE:'Alexian', Farandole:'Alexian', CAF:'Caf'}; // catégorie du foyer -> catégorie de mes comptes
 const VERS_FOYER = {Drives:'Drive'};
 const isoJour = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -684,18 +694,29 @@ function rendreSaisie(){
   $('cLibre').classList.toggle('on', !!libre);
   document.querySelectorAll('#cSens button').forEach(b=>b.classList.toggle('on', b.dataset.sens===cSens));
   const liste = cSens==='revenu' ? CATS_REV : CATS_DEP;
-  const pliable = liste.length > NB_CATS+1;
-  const tout = !pliable || cPlus || (cCat && liste.indexOf(cCat)>=NB_CATS);
-  $('cCats').innerHTML='';
-  const visibles = tout ? liste.slice() : liste.slice(0,NB_CATS);
-  if (cCat && !liste.includes(cCat)) visibles.unshift(cCat); // catégorie de l'historique, hors liste
-  visibles.forEach(c=>{
+  const box = $('cCats'); box.innerHTML='';
+  const chip = (c, parent) => {
     const b=document.createElement('button'); b.className='chip'+(!libre&&c===cCat?' on':''); b.textContent=c;
-    b.onclick=()=>{ cCat=c; $('cLibre').value=''; rendreSaisie(); }; $('cCats').appendChild(b);
-  });
-  if (pliable) {
-    const b=document.createElement('button'); b.className='chip plus'; b.textContent = tout ? 'Moins' : 'Plus…';
-    b.onclick=()=>{ cPlus=!tout; if (!cPlus && cCat && liste.indexOf(cCat)>=NB_CATS) cCat=null; rendreSaisie(); }; $('cCats').appendChild(b);
+    b.onclick=()=>{ cCat=c; $('cLibre').value=''; rendreSaisie(); }; parent.appendChild(b);
+  };
+  if (cSens==='revenu') { // peu de catégories : toutes affichées
+    const d=document.createElement('div'); d.className='chips2'; box.appendChild(d);
+    if (cCat && !liste.includes(cCat)) chip(cCat, d);
+    liste.forEach(c=>chip(c, d)); 
+  } else {
+    // une seule ligne : les plus fréquentes, puis « + » qui déplie toutes les autres en dessous
+    const freq = catsSerre ? FREQ_DEP.slice(0,2) : FREQ_DEP;
+    const autres = liste.filter(c=>!freq.includes(c));
+    if (cCat && !liste.includes(cCat)) autres.unshift(cCat); // catégorie de l'historique, hors liste
+    const ouvert = cPlus || (cCat && autres.includes(cCat));
+    const ligne=document.createElement('div'); ligne.className='cats-ligne'; box.appendChild(ligne);
+    freq.forEach(c=>chip(c, ligne));
+    const p=document.createElement('button'); p.className='chip plus-rond'+(ouvert?' ouvert':'');
+    p.textContent = ouvert ? '−' : '+'; p.setAttribute('aria-label', ouvert ? 'Moins de catégories' : 'Toutes les catégories');
+    p.onclick=()=>{ cPlus=!ouvert; if (!cPlus && cCat && autres.includes(cCat)) cCat=null; rendreSaisie(); }; ligne.appendChild(p);
+    if (ouvert) { const d=document.createElement('div'); d.className='chips2'; box.appendChild(d); autres.forEach(c=>chip(c, d)); }
+    // si Gasoil ne tient pas sur la ligne, on ne garde que Courses et Drives
+    if (!catsSerre && ligne.offsetWidth && ligne.scrollWidth > ligne.clientWidth+1) { catsSerre = true; rendreSaisie(); return; }
   }
   // part de Caroline : seulement pour une nouvelle dépense
   $('cPartBloc').classList.toggle('cache', cSens!=='depense' || !!cEdit);
